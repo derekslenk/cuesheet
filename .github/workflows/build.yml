@@ -50,7 +50,7 @@ jobs:
 
     strategy:
       matrix:
-        node-version: [ 22, 24 ]
+        node-version: [ 22, 24, 26 ]
 
     steps:
       - name: Checkout Repository
@@ -69,6 +69,7 @@ jobs:
         run: npm ci
 
       - name: TEMP canvas font diagnostic
+        continue-on-error: true
         run: |
           echo "fc-match sans-serif: $(fc-match sans-serif)"; echo "fc-list count: $(fc-list | wc -l)"
           cat > /tmp/diag.js <<'EOF'
@@ -78,7 +79,7 @@ jobs:
           for(const font of ['bold 22px sans-serif','22px serif','22px monospace','bold 22px DejaVu Sans']){x.fillStyle='#000';x.fillRect(0,0,96,96);x.fillStyle='#fff';x.font=font;x.fillText('Harbinger',10,50);
           const d=x.getImageData(0,0,96,96).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]>120)n++;console.log(font,'width',x.measureText('Harbinger').width,'bright',n)}
           EOF
-          echo "== project node_modules"; node /tmp/diag.js
+          echo "== project node_modules"; NODE_PATH=$PWD/node_modules node /tmp/diag.js
           echo "== pinned 1.0.0"; mkdir -p /tmp/c100 && cd /tmp/c100 && npm init -y >/dev/null && npm i --silent @napi-rs/canvas@1.0.0 && NODE_PATH=/tmp/c100/node_modules node /tmp/diag.js
 
       - name: Run type check
