@@ -68,10 +68,18 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install a system font
-        # ubuntu-26.04 runner images ship no fonts, so @napi-rs/canvas renders
-        # text as nothing and scripts/streamdeck render.test.ts fails.
-        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends fonts-dejavu-core
+      - name: TEMP canvas font diagnostic
+        run: |
+          echo "fc-match sans-serif: $(fc-match sans-serif)"; echo "fc-list count: $(fc-list | wc -l)"
+          cat > /tmp/diag.js <<'EOF'
+          const {createCanvas,GlobalFonts}=require('@napi-rs/canvas');const f=GlobalFonts.families;
+          console.log('canvas',require('@napi-rs/canvas/package.json').version,'families',f.length,f.map(x=>x.family).join(' | '));
+          const c=createCanvas(96,96),x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,96,96);x.fillStyle='#fff';
+          for(const font of ['bold 22px sans-serif','22px serif','22px monospace','bold 22px DejaVu Sans']){x.fillStyle='#000';x.fillRect(0,0,96,96);x.fillStyle='#fff';x.font=font;x.fillText('Harbinger',10,50);
+          const d=x.getImageData(0,0,96,96).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]>120)n++;console.log(font,'width',x.measureText('Harbinger').width,'bright',n)}
+          EOF
+          echo "== project node_modules"; node /tmp/diag.js
+          echo "== pinned 1.0.0"; mkdir -p /tmp/c100 && cd /tmp/c100 && npm init -y >/dev/null && npm i --silent @napi-rs/canvas@1.0.0 && NODE_PATH=/tmp/c100/node_modules node /tmp/diag.js
 
       - name: Run type check
         run: npm run type-check
