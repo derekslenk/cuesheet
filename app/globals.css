@@ -1,5 +1,9 @@
-@tailwind base;
-@tailwind components;
+/* Utilities only, on purpose. `@import "tailwindcss"` would also add preflight and
+   the default theme; the CRT theme below was built against neither (it hand-rolls
+   its own spacing utilities further down).
+   shortcut: theme-dependent classes in the TSX (gap-*, px-*, text-sm, font-bold,
+   text-white, ...) emit nothing; import the theme layer if the UI is re-skinned
+   to rely on them. */
 @tailwind utilities;
 
 /*
