@@ -15,7 +15,7 @@ CueSheet (npm package `cuesheet`) is a Next.js 15 / React 19 web app for control
 | `tsconfig.json` | TS config; path aliases `@/*` → repo root, `@lib/*` → `lib/*`. |
 | `jest.config.js` | Jest via `next/jest`; jsdom env, `@/*` mapping, 70% coverage thresholds. |
 | `jest.setup.js` | Global mocks for `next/server`, `next/navigation`, `fetch`, `confirm`. |
-| `tailwind.config.*`, `postcss.config.*` | Tailwind v4 / PostCSS setup. |
+| `postcss.config.mjs` | PostCSS setup: `@tailwindcss/postcss` only. Tailwind v4 is CSS-first; `app/globals.css` emits utilities only (no preflight, no theme). |
 | `README.md` | Project overview and setup. |
 
 ## Subdirectories
@@ -103,3 +103,13 @@ bd close <id>         # Complete work
 - NEVER say "ready to push when you are" - YOU must push
 - If push fails, resolve and retry until it succeeds
 <!-- END BEADS INTEGRATION -->
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
