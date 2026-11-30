@@ -68,6 +68,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Install a system font
+        # ubuntu-26.04 runner images ship no fonts, so @napi-rs/canvas renders
+        # text as nothing and scripts/streamdeck render.test.ts fails.
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends fonts-dejavu-core
+
       - name: Run type check
         run: npm run type-check
 
