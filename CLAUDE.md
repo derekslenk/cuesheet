@@ -68,3 +68,21 @@ _Add a brief overview of your project architecture_
 ## Conventions & Patterns
 
 _Add your project-specific conventions here_
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in beads (`bd`), the repo's local Dolt DB synced via `refs/dolt/data` on the GitHub remote. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default seven canonical labels, used as-is. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` at the root, ADRs in `docs/adr/` once written. See `docs/agents/domain.md`.
+
+### External peers
+
+`auto`: hardened Claude or Codex adapter, default models, effort high. See `docs/agents/cross-model.json`.
