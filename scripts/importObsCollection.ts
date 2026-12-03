@@ -14,16 +14,19 @@
  * USAGE:
  *   npm run obs:import-collection -- --name "SaT Winter 2026"
  *     [--from obs-scene/SaT_base.json]   # source export
- *     [--file-dir C:/OBS/source-switching]      # default: FILE_DIRECTORY env
+ *     [--file-dir C:/OBS/source-switching]      # default: FILE_DIRECTORY env, else ./files (as config.js)
+ *     [--media-dir "C:/OBS/SaT Winter 2026"]    # season folder for overlays/videos; default: <file-dir parent>/<name>.
+ *                                               # Created, seeded with the previous season's files, and every
+ *                                               # image/video source re-pointed at it. Swap in new assets there.
  *     [--scenes-dir <dir>] [--obs-exe <path>]   # default: Scoop OBS on Windows
  *     [--no-launch]                             # only write the file
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
-import { join, resolve } from 'path';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { dirname, join, resolve } from 'path';
 import { spawn, exec as execCb } from 'child_process';
 import { promisify } from 'util';
 import OBSWebSocket from 'obs-websocket-js';
-import { prepareCollection, ObsCollection } from './importObsCollection/prepare';
+import { prepareCollection, relocateMedia, ObsCollection } from './importObsCollection/prepare';
 import { isObsRunning } from './convertBrowserToMedia/obsRunningCheck';
 
 const exec = promisify(execCb);
@@ -77,14 +80,25 @@ async function main(): Promise<void> {
   const name = arg('--name');
   if (!name) throw new Error('--name <collection name> is required');
   const from = resolve(arg('--from') ?? 'obs-scene/SaT_base.json');
-  const fileDir = arg('--file-dir') ?? process.env.FILE_DIRECTORY ?? 'C:/OBS/source-switching';
+  // Same default as config.js FILE_DIRECTORY(); OBS needs it absolute since its cwd is bin/64bit.
+  const fileDir = resolve(arg('--file-dir') ?? process.env.FILE_DIRECTORY ?? './files');
+  const mediaDir = resolve(arg('--media-dir') ?? join(dirname(fileDir), name));
   const scenesDir = arg('--scenes-dir') ?? defaultScenesDir();
   const launch = !process.argv.includes('--no-launch');
 
   const target = join(scenesDir, `${name.replace(/[^A-Za-z0-9_-]+/g, '_')}.json`);
   if (existsSync(target)) throw new Error(`${target} already exists; pick another --name or delete it first`);
 
-  const collection = prepareCollection(JSON.parse(readFileSync(from, 'utf8')) as ObsCollection, name, fileDir);
+  const renamed = prepareCollection(JSON.parse(readFileSync(from, 'utf8')) as ObsCollection, name, fileDir);
+  const { collection, files } = relocateMedia(renamed, mediaDir);
+  mkdirSync(mediaDir, { recursive: true });
+  for (const { from: src, to } of files) {
+    if (existsSync(to)) continue;
+    if (existsSync(src)) copyFileSync(src, to);
+    else console.warn(`  media missing, OBS will ask for it: ${src}`);
+  }
+  console.log(`media folder ${mediaDir}: ${files.length} source(s) re-pointed; drop this season's overlays/videos there`);
+
   const sceneCount = collection.sources.filter((s) => s.id === 'scene').length;
   mkdirSync(scenesDir, { recursive: true });
   writeFileSync(target, JSON.stringify(collection));
@@ -96,8 +110,9 @@ async function main(): Promise<void> {
     console.log(`Restart OBS with: obs --collection "${name}"`);
     return;
   }
-  const obsExe = arg('--obs-exe') ?? defaultObsExe();
-  if (!obsExe) throw new Error('obs64.exe not found; pass --obs-exe <path>');
+  const exe = arg('--obs-exe') ?? defaultObsExe();
+  if (!exe) throw new Error('obs64.exe not found; pass --obs-exe <path>');
+  const obsExe = resolve(exe); // spawn's cwd is the exe's own folder, so a relative path would double up
 
   if (await isObsRunning({ exec, platform })) {
     console.log('OBS is running. Quit it now (File > Exit, confirm the prompt); waiting up to 5 min...');

@@ -88,8 +88,11 @@ The full "start fresh" flow, which **preserves your Source Switcher arrangement*
    `obs-scene/SaT_base.json` (the cleaned 1/2/4-Screen layout with empty
    switchers, media paths under `C:\OBS\`) into OBS's scenes folder under that
    name, waits for you to quit OBS, and relaunches it on the new collection. The
-   previous collection stays on disk untouched. A running OBS never rescans its
-   scenes folder, so the restart is unavoidable.
+   previous collection stays on disk untouched. It also creates the season media
+   folder (`C:\OBS\SaT <Season> <Year>` by default, `--media-dir` to override),
+   seeds it with last season's overlays/videos, and points every image/video
+   source at it: drop this season's assets there under the same filenames. A
+   running OBS never rescans its scenes folder, so the restart is unavoidable.
 2. `npm run event:switch -- --to <key> --write-env`, then **restart** the webui
    (and supervisor). Seed the event first if it's empty (`setup:test-event` /
    `seed:live-test` / `clone:event` / `import:sheet`).
