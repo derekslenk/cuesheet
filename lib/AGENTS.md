@@ -18,7 +18,9 @@ Core, framework-agnostic logic for CueSheet — the Next.js web app that control
 | `atomicWrite.ts` | `atomicWriteFileSync(targetPath, payload)` — writes to a unique sibling `.tmp-` file then `renameSync` over the destination, so the polling plugin never reads a torn `${screen}.txt`. Backed by Phase 2.2 soak evidence (see `docs/plugin-contract.md`). |
 | `streamInputConfig.js` | Builds OBS input settings for stream sources (CommonJS). `buildStreamInputConfig` returns `browser_source` (V1 parity) or `ffmpeg_source` (Media Source / Streamlink, `restart_on_activate:true`) settings; `createStreamInput` creates + configures + mutes the input. Consumed by `createStreamGroupV2`. |
 | `labelLayout.js` | Unified-plate label geometry + styling for stream overlays (CommonJS). Exports `computeUnifiedPlateLayout({ teamTextWidth, nameTextWidth, teamTextLength, nameTextLength })` (one plate: caps team line over bold streamer line + left accent bar), `buildTeamTextSettings`/`buildNameTextSettings` (Bahnschrift, no outline), and tuning constants (`PLATE_*`, `ACCENT_*`, `LABEL_VPAD`, `INNER_GAP`, font sizes, ABGR colors). `createStreamGroupV2` is the single owner of the label look: plate width from stable measured text widths (`measureTextWidth` polling, two equal consecutive reads) with font-metric fallback; heights fixed per font size. Team text input is shared per team, but its background (`*_team_bg`) and the accent (`*_accent`) are per-stream. |
-| `streamGroupName.ts` | `buildStreamGroupName(stream)` derives the switcher-file value (e.g. `jellyfish_palpatine_stream`) from group/team + stream name. Must stay in sync with `app/api/setActive/route.ts`. |
+| `cleanObsName.ts` | `cleanObsName(name)` — the clean-name rule (lowercase, whitespace to `_`) in a side-effect-free module so naming code can import it without `constants.ts`'s load-time `EVENT_KEY` validation. `constants.ts` re-exports it. |
+| `obsNames.ts` | `obsNames(row)` — the one pure, client-safe function for every OBS object name a stream or team owns (team scene, stream scene, stream input, team text, label inputs). Imports only `cleanObsName.ts` (the clean-name rule, side-effect free; `constants.ts` re-exports it). Pinned byte-for-byte by `__tests__/obsNames.test.ts`. |
+| `streamGroupName.ts` | `buildStreamGroupName(stream)` derives the switcher-file value (e.g. `jellyfish_palpatine_stream`); a one-line delegation to `obsNames(row).streamScene` kept for its existing callers (`app/api/setActive/route.ts`, the client page, scripts). |
 | `apiClient.ts` | Client-side authenticated `fetch` wrapper. Reads API key from `process.env.API_KEY` (server) or `localStorage['obs-api-key']` (browser), sets `x-api-key`. Exports `apiClient.{get,post,put,delete}`. |
 | `apiHelpers.ts` | Server-side Next.js route helpers: standardized `createErrorResponse`/`createSuccessResponse`/`createValidationError`/`createDatabaseError`/`createOBSError`, `withErrorHandling` wrapper, and `parseRequestBody` with optional validator. |
 | `security.ts` | Input validation/sanitization. `VALID_SCREENS`, `isValidScreen`, `isValidUrl`, `isPositiveInteger`, `validateInteger`, `sanitizeString`, plus `validateStreamInput`/`validateScreenInput` schema validators. |
@@ -38,7 +40,7 @@ Core, framework-agnostic logic for CueSheet — the Next.js web app that control
 - `obsClient.js` and `streamInputConfig.js` are **CommonJS** (`require`/`module.exports`); the rest are ESM TypeScript. Don't convert one to the other casually — they're imported across that boundary.
 - The OBS connection is a module-level singleton. `ensureConnected` de-dupes concurrent connects; event handlers null out `obs` on close/error so the next call reconnects. Read `OBS_WEBSOCKET_HOST`/`PORT`/`PASSWORD` from env.
 - `createStreamGroup` (V1) is the rollback target and must stay untouched when working on V2; `createStreamGroupV2` is the parallel path that can emit `ffmpeg_source` inputs. Flip `useFfmpegSource:false` to fall back per-stream.
-- Switcher-file values, OBS source names, and `SOURCE_SWITCHER_NAMES` must all stay mutually consistent. The `_stream` suffix convention is duplicated in `streamGroupName.ts`, `performance.ts`, and `obsClient.js` — change them together.
+- Switcher-file values, stream scene and stream input names, and `SOURCE_SWITCHER_NAMES` must all stay mutually consistent. The `_stream` suffix and every other OBS name rule live in `obsNames.ts`; `obsClient.js`, `streamLabel.js` and `app/api/addStream/route.ts` still carry their own copies until the lifecycle module (cuesheet-66o) replaces them — change them together.
 - Never close the DB inside a `withDb` callback; the singleton owns the lifecycle.
 
 ### Testing Requirements
@@ -56,6 +58,7 @@ Core, framework-agnostic logic for CueSheet — the Next.js web app that control
 
 ### Internal
 
+- `cleanObsName.ts` ← consumed by `constants.ts` (re-export) and `obsNames.ts`; `obsNames.ts` ← `streamGroupName.ts`.
 - `constants.ts` ← consumed by `obsClient.js`, `database.ts`, `security.ts` (screen lists), and the schema test.
 - `database.ts` ← `db.ts`; both ← API routes under `app/api/`.
 - `streamInputConfig.js` ← `obsClient.js` (`createStreamGroupV2`).

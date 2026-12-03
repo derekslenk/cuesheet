@@ -165,3 +165,7 @@ entities.json
 .dolt/
 *.db
 .beads-credential-key
+
+# beads runtime state (gate lock, auto-import staging)
+.beads.gate.lock
+.beads/.auto-import-issues.jsonl

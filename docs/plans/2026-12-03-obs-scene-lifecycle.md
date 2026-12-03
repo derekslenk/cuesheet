@@ -12,10 +12,13 @@ Output of `/supermatt:improve-architecture` on 2026-12-03. Tracked as beads issu
 
 ## Proposed interface
 
-Two files. `lib/obsNames.ts` is the pure naming leaf: it imports only `cleanObsName` from `lib/constants.ts`, so the client page can reach it through `buildStreamGroupName` without pulling the OBS connection, `fs` or `path` into the browser bundle. `lib/obsScenes.ts` is the server-only lifecycle module (Design C from the review, with three adjustments); it imports the leaf and re-exports it so routes have one import.
+Two files. `lib/obsNames.ts` is the pure naming leaf: it imports only `cleanObsName` (now in `lib/cleanObsName.ts`, re-exported from `lib/constants.ts`), so the client page can reach it through `buildStreamGroupName` without pulling the OBS connection, `fs` or `path` into the browser bundle. `lib/obsScenes.ts` is the server-only lifecycle module (Design C from the review, with three adjustments); it imports the leaf and re-exports it so routes have one import.
 
 ```ts
 // lib/obsNames.ts (client-safe leaf)
+// Note (cuesheet-66o.1 review, 2026-12-03): `StreamKey` below shipped as `StreamNamingInput`, and
+// `cleanObsName` lives in lib/cleanObsName.ts (re-exported from constants.ts) so this leaf imports no
+// module that validates EVENT_KEY on load.
 export interface TeamRow   { team_name: string | null; group_name?: string | null }   // null as the DB join can yield
 export interface StreamKey extends TeamRow { name: string }               // enough to NAME a stream
 export interface StreamRow extends StreamKey { id: number; url: string }  // enough to BUILD a stream
@@ -49,7 +52,7 @@ export const { ensureTeam, ensureStream, removeStream, removeTeam, applyPlayback
 
 Invariants a caller must know:
 
-- `clean` is `cleanObsName` from `lib/constants.ts`. Names are byte-identical to today's, including the null case: `obsNames` treats a null `team_name` and `group_name` as `''`, so `{ name: 'Solo', team_name: null, group_name: null }` still yields `_solo_stream` and `teamText` is `_text`. `buildStreamGroupName(row)` in `lib/streamGroupName.ts` becomes `obsNames(row).streamScene`, so its eleven callers (including `performance.ts` and `verifyGroups`, which pass null) and `streamGroupName.test.ts` change nothing.
+- `clean` is `cleanObsName` from `lib/cleanObsName.ts` (re-exported from `lib/constants.ts`). Names are byte-identical to today's, including the null case: `obsNames` treats a null `team_name` and `group_name` as `''`, so `{ name: 'Solo', team_name: null, group_name: null }` still yields `_solo_stream` and `teamText` is `_text`. `buildStreamGroupName(row)` in `lib/streamGroupName.ts` becomes `obsNames(row).streamScene`, so its eleven callers (including `performance.ts` and `verifyGroups`, which pass null) and `streamGroupName.test.ts` change nothing.
 - `removeTeam` takes the stream rows as the teams DELETE route already selects them (`SELECT *` from streams, no team columns) and merges the team's `team_name` and `group_name` into each before naming.
 - Every `ensure*` is idempotent: each piece is check-then-create (scene, input, scene item, switcher entry, lock, transform). A second call with the same row changes nothing. Never stacks a duplicate scene item or switcher entry (today both can happen on re-add).
 - `ensureTeam` creates `teamText` only when `LABEL_RENDERER === 'obs'`, styled by `labelLayout.buildTeamTextSettings`; never under `html`.

@@ -14,6 +14,9 @@ Jest unit tests for the CueSheet core library (`lib/`). These cover the pure/det
 | `apiHelpers.test.ts` | Tests `lib/apiHelpers.ts` response builders (`createErrorResponse`, `createSuccessResponse`, `createValidationError`, `createDatabaseError`, `createOBSError`) and `parseRequestBody`. Mocks `next/server`'s `NextResponse.json`. |
 | `atomicWrite.test.ts` | Tests `lib/atomicWrite.ts`: payload is written, no `.tmp-` siblings remain after success, overwrite path works, tmp paths are unique under rapid succession, and the tmp file is cleaned up when `renameSync` throws. Uses a real temp dir + `fs` spies. |
 | `database.test.ts` | Phase 0.8.3 schema-bootstrap drift guard. Runs `initializeDatabase` against an in-memory/temp SQLite DB and pins the `CREATE TABLE` columns to those referenced by runtime route SELECTs, so schema drift fails CI. |
+| `obsNames.test.ts` | Frozen fixture pinning every OBS name `lib/obsNames.ts` yields (team scene, stream scene, stream input, team text, label inputs) byte for byte, including empty and null group/team rows, and `buildStreamGroupName` against the same fixture. |
+| `obsNames.standalone.test.ts` | Imports `lib/streamGroupName.ts` under a malformed `EVENT_KEY` in an isolated module registry and expects the name, guarding the import path against `constants.ts`'s load-time validation. |
+| `streamGroupName.test.ts` | Literal expectations for `buildStreamGroupName` (group over team, whitespace collapse, null team). |
 | `obsClient.test.js` | Tests `lib/streamInputConfig.js` (`buildStreamInputConfig`, `createStreamInput`) — asserts `browser_source` (V1 parity) vs `ffmpeg_source` input kinds and their settings. CommonJS. |
 | `useToast.test.ts` | Tests the `useToast` hook via `@testing-library/react` `renderHook` — add/remove/clear toasts and convenience methods; mocks `Math.random` for stable IDs. |
 
@@ -39,7 +42,7 @@ Jest unit tests for the CueSheet core library (`lib/`). These cover the pure/det
 
 ### Internal
 
-- Imports the modules under test from `../` (`apiHelpers`, `atomicWrite`, `database`, `constants`, `streamInputConfig`, `useToast`).
+- Imports the modules under test from `../` (`apiHelpers`, `atomicWrite`, `database`, `constants`, `obsNames`, `streamGroupName`, `streamInputConfig`, `useToast`).
 
 ### External
 
