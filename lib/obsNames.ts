@@ -1,9 +1,9 @@
 /**
  * Every OBS object name a stream or team owns, from one pure function.
  *
- * Client-safe: imports only the clean-name rule. The lifecycle module and the
- * routes build and tear down exactly these names, so a rename is a one-place
- * change and nothing created here can be left behind on teardown.
+ * Client-safe: imports only the clean-name rule. Derives the names the create
+ * and teardown paths use today; once the lifecycle module delegates to it, a
+ * rename is a one-place change and whatever is created is also torn down.
  */
 import { cleanObsName } from './constants';
 
@@ -24,9 +24,9 @@ export interface StreamRow extends StreamKey {
 export interface ObsNames {
   /** Team scene: the group name, else the team name, verbatim. */
   teamScene: string;
-  /** Nested per-stream scene; also what setActive writes to the switcher file. */
+  /** Stream scene; also what setActive writes to the switcher file. */
   streamScene: string;
-  /** Stream input (ffmpeg or browser source); equals the persisted obs_source_name. */
+  /** Stream input, whatever its kind; equals the persisted obs_source_name. */
   streamInput: string;
   /** Shared per-team text input, named off the team even when a group is set. */
   teamText: string;

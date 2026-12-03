@@ -6,6 +6,8 @@ import { buildStreamGroupName } from '../streamGroupName';
 // lib/obsClient.js, streamLabelInputName in lib/streamLabel.js,
 // generateOBSSourceName in app/api/addStream/route.ts, and
 // buildStreamGroupName. obsNames must reproduce every one byte for byte.
+// The null-team row is the exception: those paths threw on a null team, so its
+// team text and label names pin the spec's null-as-empty rule instead.
 const cases: { row: StreamKey; names: ReturnType<typeof obsNames> }[] = [
   {
     row: { name: 'Palpatine', team_name: 'Jellyfish', group_name: null },
@@ -42,6 +44,23 @@ const cases: { row: StreamKey; names: ReturnType<typeof obsNames> }[] = [
     },
   },
   {
+    // An empty group falls back to the team, as a null one does.
+    row: { name: 'Solo', team_name: 'Red Team', group_name: '' },
+    names: {
+      teamScene: 'Red Team',
+      streamScene: 'red_team_solo_stream',
+      streamInput: 'red_team_solo',
+      teamText: 'red_team_text',
+      labelInputs: {
+        html: 'red_team_solo_label',
+        nameText: 'red_team_solo_name_text',
+        nameTextBg: 'red_team_solo_name_text_bg',
+        teamBg: 'red_team_solo_team_bg',
+        accent: 'red_team_solo_accent',
+      },
+    },
+  },
+  {
     // No team at all: the empty prefix yields the leading-underscore names
     // buildStreamGroupName has always produced for a solo stream.
     row: { name: 'Solo', team_name: null, group_name: null },
@@ -67,8 +86,8 @@ describe('obsNames', () => {
   });
 
   it('is what buildStreamGroupName returns for the stream scene', () => {
-    for (const { row } of cases) {
-      expect(buildStreamGroupName(row)).toBe(obsNames(row).streamScene);
+    for (const { row, names } of cases) {
+      expect(buildStreamGroupName(row)).toBe(names.streamScene);
     }
   });
 });
