@@ -48,6 +48,7 @@
  *   --safe-scene <name>  Scene to switch program to before deleting (default: auto).
  */
 
+import { isMain } from '../lib/isMain';
 import OBSWebSocket from 'obs-websocket-js';
 
 // Production-infrastructure scenes kept across seasons. Override with --keep.
@@ -238,6 +239,6 @@ export async function run(argv: string[]): Promise<void> {
   await obs.disconnect();
 }
 
-if (import.meta.main) {
+if (isMain(import.meta)) {
   run(process.argv.slice(2)).catch((e) => { console.error(e); process.exit(1); });
 }

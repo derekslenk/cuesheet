@@ -23,6 +23,7 @@
  *   0 if zero torn reads observed
  *   1 if any torn reads observed
  */
+import { isMain } from '../lib/isMain';
 import fs from 'fs';
 import path from 'path';
 
@@ -190,7 +191,7 @@ export async function run(argv: string[]): Promise<void> {
   process.exitCode = report.passed ? 0 : 1;
 }
 
-if (import.meta.main) {
+if (isMain(import.meta)) {
   run(process.argv.slice(2)).catch(err => {
     process.stderr.write(`Unhandled error: ${err instanceof Error ? err.message : String(err)}\n`);
     process.exit(2);

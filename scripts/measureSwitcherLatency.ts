@@ -21,6 +21,7 @@
  *   - Polling interval and other plugin settings are never modified.
  */
 
+import { isMain } from '../lib/isMain';
 import OBSWebSocket from 'obs-websocket-js';
 import fs from 'fs';
 import path from 'path';
@@ -464,7 +465,7 @@ export async function run(argv: string[]): Promise<void> {
   }
 }
 
-if (import.meta.main) {
+if (isMain(import.meta)) {
   run(process.argv.slice(2)).catch(err => {
     console.error('Unhandled error:', err);
     process.exit(1);

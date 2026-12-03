@@ -51,7 +51,8 @@
     "loadtest": "tsx scripts/loadtest/index.ts",
     "load:setactive": "tsx scripts/loadDriver.ts",
     "soak:atomic-write": "tsx scripts/atomicWriteSoak.ts",
-    "soak:atomic-write:mjs": "node scripts/atomicWriteSoak.mjs"
+    "soak:atomic-write:mjs": "node scripts/atomicWriteSoak.mjs",
+    "obs:import-collection": "tsx --env-file=.env.local scripts/importObsCollection.ts"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",
