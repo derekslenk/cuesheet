@@ -7,7 +7,7 @@ describe('isMain', () => {
   const argv = process.argv;
   afterEach(() => { process.argv = argv; });
 
-  it('trusts import.meta.main when the runtime sets it (bun, node >= 24)', () => {
+  it('trusts import.meta.main when the runtime sets it (bun, node >= 24.2)', () => {
     expect(isMain(meta({ main: true, filename: '/x/a.ts' }))).toBe(true);
     expect(isMain(meta({ main: false, filename: path.resolve(process.argv[1]) }))).toBe(false);
   });

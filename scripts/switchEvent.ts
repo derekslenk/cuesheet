@@ -14,7 +14,7 @@ import { readEnvVar, upsertEnvVar } from '../lib/envFile';
  * Usage:
  *   npm run event:switch -- --to testing_2026
  *   npm run event:switch -- --to testing_2026 --write-env          # also edit .env.local
- *   npm run event:switch -- --to testing_2026 --host 192.168.13.21 # tailor the printed OBS clean cmd
+ *   npm run event:switch -- --to testing_2026 --host 192.168.13.21 # accepted for compatibility; no longer used
  */
 const EVENT_KEY_PATTERN = /^[a-z0-9][a-z0-9_]*$/;
 const ENV_PATH = path.resolve('.env.local');
@@ -37,7 +37,6 @@ async function switchEvent() {
   const argv = process.argv.slice(2);
   const to = arg(argv, '--to');
   const writeEnv = argv.includes('--write-env');
-  const host = arg(argv, '--host') || '127.0.0.1';
 
   if (!to) throw new Error('Missing --to <event_key>');
   if (!EVENT_KEY_PATTERN.test(to)) {
@@ -67,10 +66,6 @@ async function switchEvent() {
     }
   }
 
-  const cleanCmd = host === '127.0.0.1'
-    ? 'npm run clean:obs-collection'
-    : `npm run clean:obs-collection -- --host ${host}`;
-
   console.log(`\nSwitch event:  ${current}  ->  ${to}\n`);
   console.log(`Target event data (${dbPath}):`);
   console.log(`  teams_${to}:   ${teams === null ? 'MISSING (no table yet)' : teams}`);
@@ -82,16 +77,12 @@ async function switchEvent() {
     console.log(`      npm run clone:event -- --from ${current} --to ${to}   (copy this event's teams/streams)`);
   }
 
-  console.log(`\nOBS — start fresh WITHOUT losing your switcher arrangement:`);
-  console.log(`  1. BACK UP your scene collection first:`);
-  console.log(`     Windows (Scoop): %USERPROFILE%\\scoop\\persist\\obs-studio\\config\\obs-studio\\basic\\scenes\\*.json`);
-  console.log(`  2. In OBS: Scene Collection -> Duplicate the current one (so the original stays intact),`);
-  console.log(`     then switch OBS to the duplicate.`);
-  console.log(`  3. Strip the duplicate down to infrastructure (this KEEPS the 1/2/4-Screen scenes and the`);
-  console.log(`     positioned ss_* switchers — it only empties their source lists):`);
-  console.log(`       ${cleanCmd}              # dry-run (lists what it would remove)`);
-  console.log(`       ${cleanCmd} -- --apply   # apply  (note: '--' once; if --host present, flags follow it)`);
-  console.log(`  4. Add the new event's streams via the UI (they wire their OBS scenes + labels).`);
+  console.log(`\nOBS — start fresh WITHOUT losing your switcher arrangement (run on the OBS host):`);
+  console.log(`  1. npm run obs:import-collection -- --name "SaT <Season> <Year>"`);
+  console.log(`     Installs the clean obs-scene/SaT_base.json under that name, creates + seeds the season`);
+  console.log(`     media folder, and relaunches OBS on it. The previous collection stays on disk.`);
+  console.log(`  2. Add the new event's streams via the UI (they wire their OBS scenes + labels).`);
+  console.log(`  (Importing a full season export instead? Follow it with npm run clean:obs-collection.)`);
 
   console.log(`\nEVENT_KEY:`);
   if (writeEnv) {

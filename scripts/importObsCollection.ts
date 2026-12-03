@@ -2,31 +2,39 @@
  * importObsCollection.ts
  *
  * Installs a scene-collection export into OBS under a new name and brings OBS up
- * on it. A running OBS never rescans basic/scenes and obs-websocket has no import
- * request, so the flow is: write the JSON, wait for the operator to quit OBS,
- * relaunch obs64 with --collection <name>, verify over websocket.
+ * on it. OBS does not watch basic/scenes and obs-websocket has no import request,
+ * so short of a manual Scene Collection > Import the flow is: write the JSON, wait
+ * for the operator to quit OBS, relaunch obs64 with --collection <name>, verify
+ * over websocket.
  *
  * The default source, obs-scene/SaT_base.json, is the cleaned 10-scene layout
  * (1/2/4-Screen + infra scenes, empty switchers) exported after the 2026 winter
  * season switch. Importing a full season export instead needs
  * `npm run clean:obs-collection -- --apply` afterwards.
  *
+ * Re-running with the same --name is safe: an existing collection file with that
+ * name is kept as-is (OBS may have saved into it) and the run proceeds to launch
+ * and verify. Delete the file first if you want a fresh import.
+ *
  * USAGE:
  *   npm run obs:import-collection -- --name "SaT Winter 2026"
- *     [--from obs-scene/SaT_base.json]   # source export
+ *     [--from obs-scene/SaT_base.json]          # source export
  *     [--file-dir C:/OBS/source-switching]      # default: FILE_DIRECTORY env, else ./files (as config.js)
  *     [--media-dir "C:/OBS/SaT Winter 2026"]    # season folder for overlays/videos; default: <file-dir parent>/<name>.
  *                                               # Created, seeded with the previous season's files, and every
  *                                               # image/video source re-pointed at it. Swap in new assets there.
- *     [--scenes-dir <dir>] [--obs-exe <path>]   # default: Scoop OBS on Windows
- *     [--no-launch]                             # only write the file
+ *     [--scenes-dir <dir>] [--obs-exe <path>]   # default: Scoop OBS, else %APPDATA% / Program Files
+ *     [--no-launch]                             # write the collection + seed the media folder, don't touch OBS
+ *   Launch/verify is Windows-only (other OSes get the command to run). The verify
+ *   step reads OBS_WEBSOCKET_HOST/PORT/PASSWORD from .env.local via the npm script.
  */
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
 import { dirname, join, resolve } from 'path';
 import { spawn, exec as execCb } from 'child_process';
 import { promisify } from 'util';
 import OBSWebSocket from 'obs-websocket-js';
 import { prepareCollection, relocateMedia, ObsCollection } from './importObsCollection/prepare';
+import { seedMedia } from './importObsCollection/seedMedia';
 import { isObsRunning } from './convertBrowserToMedia/obsRunningCheck';
 
 const exec = promisify(execCb);
@@ -34,7 +42,10 @@ const home = process.env.USERPROFILE ?? process.env.HOME ?? '';
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(name);
-  return i >= 0 ? process.argv[i + 1] : undefined;
+  if (i < 0) return undefined;
+  const v = process.argv[i + 1];
+  if (v === undefined || v.startsWith('--')) throw new Error(`${name} needs a value`);
+  return v;
 }
 
 function defaultScenesDir(): string {
@@ -50,6 +61,16 @@ function defaultObsExe(): string {
     .find(existsSync) ?? '';
 }
 
+/** Name of the collection another file in scenesDir already defines, if any. OBS resolves --collection by this field, not by filename. */
+function collectionNameTaken(scenesDir: string, name: string, except: string): string | null {
+  for (const f of readdirSync(scenesDir).filter((f) => f.endsWith('.json'))) {
+    const p = join(scenesDir, f);
+    if (resolve(p) === resolve(except)) continue;
+    try { if (JSON.parse(readFileSync(p, 'utf8')).name === name) return p; } catch { /* not a collection file */ }
+  }
+  return null;
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function waitFor(label: string, check: () => Promise<boolean>, timeoutMs: number): Promise<void> {
@@ -61,18 +82,17 @@ async function waitFor(label: string, check: () => Promise<boolean>, timeoutMs: 
   throw new Error(`timed out waiting for ${label}`);
 }
 
-async function currentCollection(): Promise<string | null> {
+/** Current collection name, or null while the socket is still refusing. Any other websocket error (bad password, rpc mismatch) is fatal. */
+async function currentCollection(url: string): Promise<string | null> {
   const obs = new OBSWebSocket();
   try {
-    const host = process.env.OBS_WEBSOCKET_HOST ?? '127.0.0.1';
-    const port = process.env.OBS_WEBSOCKET_PORT ?? '4455';
-    await obs.connect(`ws://${host}:${port}`, process.env.OBS_WEBSOCKET_PASSWORD || undefined);
-    const r = await obs.call('GetSceneCollectionList');
-    return r.currentSceneCollectionName;
-  } catch {
-    return null;
+    await obs.connect(url, process.env.OBS_WEBSOCKET_PASSWORD || undefined);
+    return (await obs.call('GetSceneCollectionList')).currentSceneCollectionName;
+  } catch (e) {
+    if ((e as { code?: number }).code === -1) return null;
+    throw e;
   } finally {
-    await obs.disconnect().catch(() => {});
+    await obs.disconnect();
   }
 }
 
@@ -85,45 +105,61 @@ async function main(): Promise<void> {
   const mediaDir = resolve(arg('--media-dir') ?? join(dirname(fileDir), name));
   const scenesDir = arg('--scenes-dir') ?? defaultScenesDir();
   const launch = !process.argv.includes('--no-launch');
+  const platform = process.platform;
+  const wsHost = process.env.OBS_WEBSOCKET_HOST ?? '127.0.0.1';
+  const wsUrl = `ws://${wsHost}:${process.env.OBS_WEBSOCKET_PORT ?? '4455'}`;
 
+  // Everything that can refuse does so before any file is written.
+  const exe = launch && platform === 'win32' ? (arg('--obs-exe') ?? defaultObsExe()) : '';
+  if (launch && platform === 'win32' && !exe) throw new Error('obs64.exe not found; pass --obs-exe <path>');
+  if (launch && !/^(127\.|localhost$)/.test(wsHost)) throw new Error(`OBS_WEBSOCKET_HOST=${wsHost}: this script writes local files and launches local OBS; run it on the OBS host`);
+  mkdirSync(scenesDir, { recursive: true });
   const target = join(scenesDir, `${name.replace(/[^A-Za-z0-9_-]+/g, '_')}.json`);
-  if (existsSync(target)) throw new Error(`${target} already exists; pick another --name or delete it first`);
+  const taken = collectionNameTaken(scenesDir, name, target);
+  if (taken) throw new Error(`${taken} already defines a collection named "${name}"; pick another --name or delete it first`);
 
   const renamed = prepareCollection(JSON.parse(readFileSync(from, 'utf8')) as ObsCollection, name, fileDir);
   const { collection, files } = relocateMedia(renamed, mediaDir);
-  mkdirSync(mediaDir, { recursive: true });
-  for (const { from: src, to } of files) {
-    if (existsSync(to)) continue;
-    if (existsSync(src)) copyFileSync(src, to);
-    else console.warn(`  media missing, OBS will ask for it: ${src}`);
+  const { copied, missing } = seedMedia(files, mediaDir);
+  if (files.length && missing.length === files.length) throw new Error(`none of the ${files.length} media files referenced by ${from} exist here; wrong --from or wrong machine?\n  ${missing.join('\n  ')}`);
+  console.log(`media folder ${mediaDir}: ${files.length} source(s) re-pointed, ${copied} file(s) copied${missing.length ? `, ${missing.length} missing (OBS will ask for them):\n  ${missing.join('\n  ')}` : ''}`);
+
+  if (existsSync(target)) {
+    console.log(`${target} already exists; keeping it (delete it first for a fresh import)`);
+  } else {
+    writeFileSync(target, JSON.stringify(collection));
+    console.log(`wrote ${target} (${collection.sources.filter((s) => s.id === 'scene').length} scenes, switcher files under ${fileDir})`);
   }
-  console.log(`media folder ${mediaDir}: ${files.length} source(s) re-pointed; drop this season's overlays/videos there`);
-
-  const sceneCount = collection.sources.filter((s) => s.id === 'scene').length;
-  mkdirSync(scenesDir, { recursive: true });
-  writeFileSync(target, JSON.stringify(collection));
-  console.log(`wrote ${target} (${sceneCount} scenes, switcher files under ${fileDir})`);
   if (!launch) return;
-
-  const platform = process.platform;
   if (platform !== 'win32') {
     console.log(`Restart OBS with: obs --collection "${name}"`);
     return;
   }
-  const exe = arg('--obs-exe') ?? defaultObsExe();
-  if (!exe) throw new Error('obs64.exe not found; pass --obs-exe <path>');
-  const obsExe = resolve(exe); // spawn's cwd is the exe's own folder, so a relative path would double up
 
   if (await isObsRunning({ exec, platform })) {
     console.log('OBS is running. Quit it now (File > Exit, confirm the prompt); waiting up to 5 min...');
-    await waitFor('OBS to exit', async () => !(await isObsRunning({ exec, platform })), 5 * 60_000);
+    await waitFor('OBS to exit (still listed by tasklist)', async () => !(await isObsRunning({ exec, platform })), 5 * 60_000);
   }
 
-  // obs64 resolves data/locale relative to its own bin/64bit directory.
-  spawn(obsExe, ['--collection', name], { cwd: resolve(obsExe, '..'), detached: true, stdio: 'ignore' }).unref();
-  console.log(`launched OBS --collection "${name}", waiting for websocket...`);
-  await waitFor(`OBS to load "${name}"`, async () => (await currentCollection()) === name, 90_000);
-  console.log(`OBS is on "${name}". Next: seed the event, then add streams in the webui.`);
+  // obs64 resolves data/locale relative to its own bin/64bit directory; the exe path must be absolute or spawn doubles it against that cwd.
+  const obsExe = resolve(exe);
+  const child = spawn(obsExe, ['--collection', name], { cwd: resolve(obsExe, '..'), detached: true, stdio: 'ignore' });
+  let died = '';
+  child.once('error', (e) => { died = `could not start ${obsExe}: ${e.message}`; });
+  child.once('exit', (code, sig) => { died = `OBS exited right after launch (code ${code ?? sig}); if it showed the Safe Mode prompt, quit via File > Exit next time`; });
+  child.unref();
+  console.log(`launched OBS --collection "${name}", waiting for ${wsUrl}...`);
+  let seen: string | null = null;
+  try {
+    await waitFor(`OBS to load "${name}"`, async () => {
+      if (died) throw new Error(died);
+      seen = await currentCollection(wsUrl);
+      return seen === name;
+    }, 90_000);
+  } catch (e) {
+    throw new Error(`${(e as Error).message}${seen ? ` (OBS reports collection "${seen}")` : ''}`);
+  }
+  console.log(`OBS is on "${name}". Next: npm run event:switch -- --to <key> --write-env, restart the webui, seed the event if empty, then add streams in the webui.`);
 }
 
 main().catch((err) => {

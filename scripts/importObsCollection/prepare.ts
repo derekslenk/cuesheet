@@ -26,19 +26,28 @@ export function prepareCollection(input: ObsCollection, name: string, fileDir: s
 export interface MediaMove { from: string; to: string }
 
 /**
- * Pure: points every absolute media path in non-switcher source settings (image
- * files, videos, local HTML) at `${mediaDir}/<basename>` and lists the moves, so
- * the caller can create the season folder and seed it from the previous files.
+ * Pure: rewrites every string in non-switcher source settings that looks like an
+ * absolute file path (drive letter or leading `/`, non-empty basename) to
+ * `${mediaDir}/<basename>` and lists the moves, so the caller can create the
+ * season folder and seed it from the previous files. Throws if two different
+ * files would land on the same basename, since one would silently win.
  */
 export function relocateMedia(input: ObsCollection, mediaDir: string): { collection: ObsCollection; files: MediaMove[] } {
   const dir = toPosix(mediaDir);
   const collection: ObsCollection = JSON.parse(JSON.stringify(input));
   const files: MediaMove[] = [];
+  const claimed = new Map<string, string>();
   const walk = (o: Record<string, unknown>) => {
     for (const [k, v] of Object.entries(o)) {
       if (isAbsPath(v)) {
-        const to = `${dir}/${v.split(/[\\/]/).pop()}`;
-        if (to !== v) files.push({ from: v, to });
+        const base = v.split(/[\\/]/).pop();
+        if (!base) continue; // a directory or drive root, not a media file
+        const to = `${dir}/${base}`;
+        const from = toPosix(v);
+        const prev = claimed.get(to);
+        if (prev !== undefined && prev !== from) throw new Error(`media basename collision: ${prev} and ${v} would both become ${to}`);
+        claimed.set(to, from);
+        if (from !== to) files.push({ from: v, to });
         o[k] = to;
       } else if (v && typeof v === 'object') walk(v as Record<string, unknown>);
     }

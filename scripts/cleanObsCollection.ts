@@ -6,6 +6,10 @@
  * scenes and the 7 obs-source-switcher inputs intact and ready to be
  * repopulated by the webui for the new season.
  *
+ * For a normal season start use `npm run obs:import-collection` instead: it
+ * imports the already-clean obs-scene/SaT_base.json. This script is only needed
+ * when importing a full season export.
+ *
  * What it does (in --apply mode):
  *   1. Moves the program scene to a safe kept scene.
  *   2. Removes every scene NOT in the keep-set (team groups + their *_stream scenes).

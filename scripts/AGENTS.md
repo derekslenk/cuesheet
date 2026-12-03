@@ -14,6 +14,7 @@ Operational tooling for CueSheet (the Next.js webui that drives OBS Studio for l
 | File | Description |
 |---|---|
 | `streamlink-supervisor/index.ts` | Entry for the Streamlink supervisor (npm `supervisor`). Reads the active stream list from `sources.db`, spawns one streamlink→ffmpeg pair per stream pushing MPEG-TS to a per-stream UDP port, exposes `/health`, respawns with RestartTracker escalation. Configured via `SUPERVISOR_*`, `STREAMLINK_PATH`, `FFMPEG_PATH`, `STREAMS_TABLE` env vars. Built to run under NSSM on the Windows OBS host. |
+| `importObsCollection.ts` | CLI entry (npm `obs:import-collection`) that installs a scene-collection export into OBS's scenes folder under a new name, creates + seeds the season media folder, waits for the operator to quit OBS, relaunches `obs64 --collection`, verifies over websocket (see subdir). |
 | `convertBrowserToMedia.ts` | CLI entry (npm `convert:browser-to-media`) that rewrites `browser_source` inputs in an OBS scene-collection JSON into `ffmpeg_source` inputs pointing at the supervisor's UDP endpoints. Enforces a safety contract (see subdir). |
 | `loadDriver.ts` | CLI entry (npm `load:setactive`) that fires N `setActive` HTTP calls across a time window and reports p50/p95/p99 + a Phase 1.4 SLO verdict. |
 | `atomicWriteSoak.ts` | CLI entry (npm `soak:atomic-write`) for the atomic-write soak. Compares `write` vs `rename` strategies under concurrent read/write, looking for torn reads. |
@@ -54,6 +55,7 @@ Operational tooling for CueSheet (the Next.js webui that drives OBS Studio for l
 | Subdirectory | Description |
 |---|---|
 | `streamlink-supervisor/` | Streamlink→ffmpeg supervisor: RestartTracker, PortAllocator, command builders, StreamPipeline, `/health` server (see `streamlink-supervisor/AGENTS.md`) |
+| `importObsCollection/` | Pure transforms for the import (`prepareCollection`, `relocateMedia`) and the `seedMedia` copy step, each with `__tests__/` |
 | `convertBrowserToMedia/` | Scene-collection browser→ffmpeg converter with OBS-running check, timestamped backup, dry-run diff (see `convertBrowserToMedia/AGENTS.md`) |
 | `loadDriver/` | setActive load driver internals: picker, schedule, classifier, stats, reporter (see `loadDriver/AGENTS.md`) |
 | `atomicWriteSoak/` | Atomic-write soak internals (`.ts` + `.mjs` ports): strategies, read classifier, soak loop, reporter (see `atomicWriteSoak/AGENTS.md`) |
@@ -70,7 +72,7 @@ Operational tooling for CueSheet (the Next.js webui that drives OBS Studio for l
 
 ### Testing Requirements
 
-- The five module subdirectories have `__tests__/` suites run by the repo-root Jest (`npm test`). Top-level utility/diagnostic scripts are not unit-tested.
+- The six module subdirectories have `__tests__/` suites run by the repo-root Jest (`npm test`). Top-level utility/diagnostic scripts are not unit-tested.
 - Add tests to the relevant subdir's `__tests__/` when changing module logic.
 
 ### Common Patterns
