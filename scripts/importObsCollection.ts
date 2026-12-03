@@ -37,6 +37,7 @@ import OBSWebSocket from 'obs-websocket-js';
 import { prepareCollection, relocateMedia, ObsCollection } from './importObsCollection/prepare';
 import { seedMedia } from './importObsCollection/seedMedia';
 import { collectionNameTaken } from './importObsCollection/collectionNameTaken';
+import { defaultScenesDir } from './importObsCollection/obsPaths';
 import { isObsRunning } from './convertBrowserToMedia/obsRunningCheck';
 
 const exec = promisify(execCb);
@@ -48,15 +49,6 @@ function arg(name: string): string | undefined {
   const v = process.argv[i + 1];
   if (v === undefined || v.startsWith('--')) throw new Error(`${name} needs a value`);
   return v;
-}
-
-function defaultScenesDir(): string {
-  if (process.platform === 'win32') {
-    const scoop = join(home, 'scoop/persist/obs-studio/config/obs-studio/basic/scenes');
-    return existsSync(scoop) ? scoop : join(process.env.APPDATA ?? '', 'obs-studio/basic/scenes');
-  }
-  if (process.platform === 'darwin') return join(home, 'Library/Application Support/obs-studio/basic/scenes');
-  return join(process.env.XDG_CONFIG_HOME ?? join(home, '.config'), 'obs-studio/basic/scenes');
 }
 
 function defaultObsExe(): string {

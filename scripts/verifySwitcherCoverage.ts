@@ -8,11 +8,12 @@
  * actually contains.
  *
  * Usage:
- *   npx tsx scripts/verifySwitcherCoverage.ts
+ *   npm run verify:switcher-coverage            # collection OBS is on (websocket; user.ini when OBS is closed) + FILE_DIRECTORY/sources.db
  *   npx tsx scripts/verifySwitcherCoverage.ts --scene /path/to/scene.json --db /path/to/sources.db
  *
- * Exit 0 — all switchers have full coverage (or DB is empty/missing).
- * Exit 1 — one or more switchers are missing entries.
+ * Exit 0 — every stream group is present in every switcher.
+ * Exit 1 — entries missing, or nothing to verify (no switchers in the scene, or 0 streams
+ *          in the DB) unless --allow-empty is passed.
  */
 
 import { isMain } from '../lib/isMain';
@@ -22,22 +23,62 @@ import sqlite3 from 'sqlite3';
 import { open } from 'sqlite';
 import { TABLE_NAMES } from '../lib/constants';
 import { buildStreamGroupName, type StreamGroupInput } from '../lib/streamGroupName';
+import OBSWebSocket from 'obs-websocket-js';
+import { currentCollectionFile, defaultScenesDir } from './importObsCollection/obsPaths';
+import { collectionNameTaken } from './importObsCollection/collectionNameTaken';
 
 // ── CLI arg parsing ──────────────────────────────────────────────────────────
 
-function parseCoverageArgs(argv: string[]): { scenePath: string; dbPath: string } {
-  let scenePath = path.resolve(process.cwd(), 'obs-scene/SaT.json');
+/**
+ * The collection a running OBS is on, resolved to its file, or null when OBS is not
+ * reachable. user.ini only persists the selection when OBS saves it (exit), so a live
+ * OBS is asked directly. Only a refused connection means "OBS is closed"; any other
+ * websocket failure (wrong port, bad password, no subprotocol) is fatal.
+ */
+async function liveCollectionFile(): Promise<{ file: string; name: string } | null> {
+  const host = process.env.OBS_WEBSOCKET_HOST ?? '127.0.0.1';
+  // The scene files are read from this machine, so the OBS we ask must be this machine's too.
+  if (!/^(127\.|localhost$)/.test(host)) throw new Error(`OBS_WEBSOCKET_HOST=${host} is not this machine; run this on the OBS host or pass --scene`);
+  const obs = new OBSWebSocket();
+  try {
+    await obs.connect(`ws://${host}:${process.env.OBS_WEBSOCKET_PORT ?? '4455'}`, process.env.OBS_WEBSOCKET_PASSWORD || undefined);
+    const { currentSceneCollectionName: name } = await obs.call('GetSceneCollectionList');
+    const file = collectionNameTaken(defaultScenesDir(), name, '');
+    if (!file) throw new Error(`OBS is on collection "${name}" but no file in ${defaultScenesDir()} defines it`);
+    return { file, name };
+  } catch (e) {
+    // obs-websocket-js wraps every socket error as code -1; only the message tells them apart.
+    if ((e as { code?: number }).code === -1 && /ECONNREFUSED/.test((e as Error).message)) return null;
+    throw e;
+  } finally {
+    await obs.disconnect();
+  }
+}
+
+/** Default scene: live OBS over websocket, else user.ini's last saved selection, else the repo export (labelled as such). */
+async function defaultScene(): Promise<{ scenePath: string; sceneSource: string }> {
+  const live = await liveCollectionFile();
+  if (live) return { scenePath: live.file, sceneSource: `from OBS websocket, collection "${live.name}"` };
+  const ini = currentCollectionFile();
+  if (ini) return { scenePath: ini, sceneSource: 'from OBS user.ini (OBS not reachable)' };
+  return { scenePath: path.resolve(process.cwd(), 'obs-scene/SaT.json'), sceneSource: 'REPO EXPORT FALLBACK, not the live OBS collection' };
+}
+
+function parseCoverageArgs(argv: string[]): { scenePath: string | null; sceneSource: string; dbPath: string; allowEmpty: boolean } {
+  let scenePath: string | null = null; // null: resolve with defaultScene()
+  let sceneSource = '';
   let dbPath = path.join(path.resolve(process.env.FILE_DIRECTORY || './files'), 'sources.db');
+  const allowEmpty = argv.includes('--allow-empty');
 
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--scene' && argv[i + 1]) {
-      scenePath = path.resolve(argv[++i]);
+      scenePath = path.resolve(argv[++i]); sceneSource = 'from --scene';
     } else if (argv[i] === '--db' && argv[i + 1]) {
       dbPath = path.resolve(argv[++i]);
     }
   }
 
-  return { scenePath, dbPath };
+  return { scenePath, sceneSource, dbPath, allowEmpty };
 }
 
 // ── Type helpers ─────────────────────────────────────────────────────────────
@@ -111,7 +152,9 @@ async function queryStreams(dbFilePath: string): Promise<StreamGroupInput[]> {
 // ── Main ──────────────────────────────────────────────────────────────────────
 
 export async function run(argv: string[]): Promise<void> {
-  const { scenePath, dbPath } = parseCoverageArgs(argv);
+  const args = parseCoverageArgs(argv);
+  const { dbPath, allowEmpty } = args;
+  const { scenePath, sceneSource } = args.scenePath ? { scenePath: args.scenePath, sceneSource: args.sceneSource } : await defaultScene();
 
   // Step 1: Parse scene JSON.
   if (!fs.existsSync(scenePath)) {
@@ -122,12 +165,14 @@ export async function run(argv: string[]): Promise<void> {
   const sceneJson = JSON.parse(fs.readFileSync(scenePath, 'utf8')) as SceneCollection;
   const switcherCoverage = parseSwitcherCoverage(sceneJson);
 
+  // OBS only writes this file when it saves (deferred after a change, on exit), so say how old it is.
+  const ageSec = Math.round((Date.now() - fs.statSync(scenePath).mtimeMs) / 1000);
+  console.log(`Scene: ${scenePath} (${sceneSource}; saved ${ageSec}s ago)`);
   if (switcherCoverage.size === 0) {
-    console.warn('⚠️  No source_switcher sources found in scene file.');
+    console.error('❌ No source_switcher sources found in scene file; nothing to verify.');
+    if (!allowEmpty) { process.exitCode = 1; return; }
   } else {
-    console.log(
-      `Scene: ${path.basename(scenePath)} — switchers: ${[...switcherCoverage.keys()].sort().join(', ')}`,
-    );
+    console.log(`  switchers: ${[...switcherCoverage.keys()].sort().join(', ')}`);
   }
 
   // Step 2: Load streams from DB, handling missing DB/tables gracefully.
@@ -155,10 +200,11 @@ export async function run(argv: string[]): Promise<void> {
   const totalExpected = streamGroupNames.length * numSwitchers;
 
   if (streamGroupNames.length === 0) {
-    console.log(
-      `✅ Switcher coverage check: 0 stream groups × ${numSwitchers} switchers = 0 expected; 0 matched`,
-    );
-    return;
+    // Zero streams means nothing was verified; that is only a pass when the caller says so (--allow-empty).
+    console.log(`DB: ${dbPath} — 0 streams for event ${TABLE_NAMES.STREAMS}`);
+    if (allowEmpty) { console.log('✅ Switcher coverage check: 0 stream groups; nothing to verify (--allow-empty)'); return; }
+    console.error('❌ Switcher coverage check: 0 streams loaded; nothing verified. Check FILE_DIRECTORY/EVENT_KEY, or pass --allow-empty.');
+    process.exitCode = 1; return;
   }
 
   // Step 4: Check coverage per switcher.

@@ -31,8 +31,9 @@ export function validateInteger(value: unknown): number | null {
 
 // String sanitization
 export function sanitizeString(input: string, maxLength: number = 100): string {
-  // Remove potentially dangerous characters and limit length
-  return input.replace(/[<>"/\\&]/g, '').trim().substring(0, maxLength);
+  // Remove potentially dangerous characters and limit length. The cut is in UTF-16 units, so drop a
+  // high surrogate it leaves dangling (half an emoji) rather than store an unpaired one.
+  return input.replace(/[<>"/\\&]/g, '').trim().substring(0, maxLength).replace(/[\uD800-\uDBFF]$/, '');
 }
 
 // Validation schemas
