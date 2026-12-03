@@ -38,4 +38,4 @@ Used by `/wayfinder`; `/to-tickets` uses **Blocking** too. The **map** is one ep
 - **Claim**: `bd update <id> --claim`, the session's first write.
 - **Resolve**: `bd comment <id> "<answer>"`, then `bd close <id>`, then append a context pointer to the map with `bd update <map-id> --append-notes "..."`.
 
-Sync is git-profile gated: do not run `bd dolt push` without explicit authority.
+Sync: run `bd dolt push --yes` at session close, right after `git push`, without asking. Create, claim and close issues as work happens; never ask for permission to use `bd`.
