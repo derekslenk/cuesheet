@@ -4,9 +4,9 @@
  * Kept as the entry point its callers (routes, scripts, the client page)
  * already use; the naming rule itself lives in obsNames.
  */
-import { obsNames, type StreamKey } from './obsNames';
+import { obsNames, type StreamNamingInput } from './obsNames';
 
-export type StreamGroupInput = StreamKey;
+export type StreamGroupInput = StreamNamingInput;
 
 /**
  * Returns the stream-group name for a given stream row, e.g.

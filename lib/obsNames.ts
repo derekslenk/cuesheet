@@ -5,18 +5,18 @@
  * and teardown paths use today; once the lifecycle module delegates to it, a
  * rename is a one-place change and whatever is created is also torn down.
  */
-import { cleanObsName } from './constants';
+import { cleanObsName } from './cleanObsName';
 
 export interface TeamRow {
   team_name: string | null;
   group_name?: string | null;
 }
 
-export interface StreamKey extends TeamRow {
+export interface StreamNamingInput extends TeamRow {
   name: string;
 }
 
-export interface StreamRow extends StreamKey {
+export interface StreamRow extends StreamNamingInput {
   id: number;
   url: string;
 }
@@ -34,7 +34,7 @@ export interface ObsNames {
   labelInputs: { html: string; nameText: string; nameTextBg: string; teamBg: string; accent: string };
 }
 
-export function obsNames(row: StreamKey): ObsNames {
+export function obsNames(row: StreamNamingInput): ObsNames {
   const teamScene = row.group_name || row.team_name || '';
   const prefix = `${cleanObsName(teamScene)}_${cleanObsName(row.name)}`;
   const nameText = `${prefix}_name_text`;

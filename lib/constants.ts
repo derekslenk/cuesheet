@@ -97,8 +97,7 @@ export const SOURCE_SWITCHER_NAMES = [
     'ss_bottom_right'
 ] as const;
 
-// OBS utility functions
-export function cleanObsName(name: string): string {
-    return name.toLowerCase().replace(/\s+/g, '_');
-}
+// OBS utility functions. The rule lives in its own module so naming code can
+// import it without this module's EVENT_KEY validation; re-exported for callers.
+export { cleanObsName } from './cleanObsName';
 

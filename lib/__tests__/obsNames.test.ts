@@ -1,4 +1,4 @@
-import { obsNames, type StreamKey } from '../obsNames';
+import { obsNames, type StreamNamingInput } from '../obsNames';
 import { buildStreamGroupName } from '../streamGroupName';
 
 // Frozen fixture: names captured from the code paths that produced them before
@@ -8,7 +8,7 @@ import { buildStreamGroupName } from '../streamGroupName';
 // buildStreamGroupName. obsNames must reproduce every one byte for byte.
 // The null-team row is the exception: those paths threw on a null team, so its
 // team text and label names pin the spec's null-as-empty rule instead.
-const cases: { row: StreamKey; names: ReturnType<typeof obsNames> }[] = [
+const cases: { row: StreamNamingInput; names: ReturnType<typeof obsNames> }[] = [
   {
     row: { name: 'Palpatine', team_name: 'Jellyfish', group_name: null },
     names: {
