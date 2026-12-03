@@ -84,19 +84,20 @@ to `.env.local.bak`). It deliberately does **not** touch OBS.
 
 The full "start fresh" flow, which **preserves your Source Switcher arrangement**:
 
-1. **Back up** the scene collection (Scoop OBS:
-   `%USERPROFILE%\scoop\persist\obs-studio\config\obs-studio\basic\scenes\*.json`).
-2. In OBS, **Scene Collection → Duplicate** the current one, then switch to the
-   duplicate (the original stays intact).
-3. `npm run clean:obs-collection` (dry-run) then `-- --apply`. This removes the
-   per-stream/team scenes and empties each switcher's source list, but **keeps
-   the 1/2/4-Screen scenes and the positioned `ss_*` switcher elements** — so the
-   layout you arranged is not lost and you don't re-import anything. (Add
-   `--host <ip>` if OBS is on another machine.)
-4. `npm run event:switch -- --to <key> --write-env`, then **restart** the webui
+1. `npm run obs:import-collection -- --name "SaT <Season> <Year>"` installs
+   `obs-scene/SaT_base.json` (the cleaned 1/2/4-Screen layout with empty
+   switchers, media paths under `C:\OBS\`) into OBS's scenes folder under that
+   name, waits for you to quit OBS, and relaunches it on the new collection. The
+   previous collection stays on disk untouched. A running OBS never rescans its
+   scenes folder, so the restart is unavoidable.
+2. `npm run event:switch -- --to <key> --write-env`, then **restart** the webui
    (and supervisor). Seed the event first if it's empty (`setup:test-event` /
-   `seed:live-test` / `clone:event`).
-5. Add the event's streams via the UI to populate the switchers + labels.
+   `seed:live-test` / `clone:event` / `import:sheet`).
+3. Add the event's streams via the UI to populate the switchers + labels.
+
+Starting from a full season export instead (`--from obs-scene/SaT_Summer_2026.json`)
+also works; follow it with `npm run clean:obs-collection` (dry-run) then `-- --apply`,
+restart OBS, and re-export the result over `SaT_base.json`.
 
 To return: switch OBS back to the original collection, `event:switch` back, restart.
 

@@ -6,13 +6,14 @@
  * request, so the flow is: write the JSON, wait for the operator to quit OBS,
  * relaunch obs64 with --collection <name>, verify over websocket.
  *
- * The collection is copied as-is (summer per-stream scenes included); run
- * `npm run clean:obs-collection -- --apply` afterwards, or import an already
- * cleaned base export instead.
+ * The default source, obs-scene/SaT_base.json, is the cleaned 10-scene layout
+ * (1/2/4-Screen + infra scenes, empty switchers) exported after the 2026 winter
+ * season switch. Importing a full season export instead needs
+ * `npm run clean:obs-collection -- --apply` afterwards.
  *
  * USAGE:
  *   npm run obs:import-collection -- --name "SaT Winter 2026"
- *     [--from obs-scene/SaT_Summer_2026.json]   # source export
+ *     [--from obs-scene/SaT_base.json]   # source export
  *     [--file-dir C:/OBS/source-switching]      # default: FILE_DIRECTORY env
  *     [--scenes-dir <dir>] [--obs-exe <path>]   # default: Scoop OBS on Windows
  *     [--no-launch]                             # only write the file
@@ -75,7 +76,7 @@ async function currentCollection(): Promise<string | null> {
 async function main(): Promise<void> {
   const name = arg('--name');
   if (!name) throw new Error('--name <collection name> is required');
-  const from = resolve(arg('--from') ?? 'obs-scene/SaT_Summer_2026.json');
+  const from = resolve(arg('--from') ?? 'obs-scene/SaT_base.json');
   const fileDir = arg('--file-dir') ?? process.env.FILE_DIRECTORY ?? 'C:/OBS/source-switching';
   const scenesDir = arg('--scenes-dir') ?? defaultScenesDir();
   const launch = !process.argv.includes('--no-launch');
@@ -107,7 +108,7 @@ async function main(): Promise<void> {
   spawn(obsExe, ['--collection', name], { cwd: resolve(obsExe, '..'), detached: true, stdio: 'ignore' }).unref();
   console.log(`launched OBS --collection "${name}", waiting for websocket...`);
   await waitFor(`OBS to load "${name}"`, async () => (await currentCollection()) === name, 90_000);
-  console.log(`OBS is on "${name}". Next: npm run clean:obs-collection (dry-run), then -- --apply.`);
+  console.log(`OBS is on "${name}". Next: seed the event, then add streams in the webui.`);
 }
 
 main().catch((err) => {
