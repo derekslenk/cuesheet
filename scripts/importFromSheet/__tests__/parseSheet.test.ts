@@ -27,10 +27,14 @@ describe('parseSheet', () => {
   });
 
   it('display names are a fixed point of the server sanitizer, so re-runs compare equal', () => {
-    for (const raw of ['Kris/Leuv', 'Kris / Leuv', 'Tom & Jerry', ' a  "b" ', '<>']) {
+    for (const raw of ['Kris/Leuv', 'Kris / Leuv', 'Tom & Jerry', ' a  "b" ', '<>', `Kris${' '.repeat(96)}Leuv`]) {
       const name = displayName(raw, 'login');
       // what addStream stores, then what the re-run diff compares it against
       expect(normalizeName(sanitizeString(name))).toBe(name);
     }
+  });
+
+  it('a long whitespace run is collapsed before the 100-char server cap can truncate it', () => {
+    expect(displayName(`Kris${' '.repeat(96)}Leuv`, 'kris')).toBe('Kris Leuv');
   });
 });

@@ -42,12 +42,13 @@ export function normalizeName(value: string): string {
 
 /**
  * The display name as the server will store it. addStream runs sanitizeString
- * (strips < > " / \ &), and the re-run diff compares normalizeName(stored) with
- * this value, so sanitize first and collapse the whitespace it leaves behind:
+ * (strips < > " / \ &, caps at 100 chars), and the re-run diff compares
+ * normalizeName(stored) with this value. Normalize before so the cap never eats a
+ * whitespace run, then again to collapse the gap a stripped character leaves:
  * "Kris / Leuv" -> "Kris Leuv" on the sheet, on the server, and on every re-run.
  */
 export function displayName(raw: string | undefined, login: string): string {
-  return normalizeName(sanitizeString(raw ?? '')) || login;
+  return normalizeName(sanitizeString(normalizeName(raw ?? ''))) || login;
 }
 
 export function parseSheet(rows: string[][]): SheetTeam[] {
