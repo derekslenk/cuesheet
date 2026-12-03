@@ -8,7 +8,7 @@
  * actually contains.
  *
  * Usage:
- *   npx tsx scripts/verifySwitcherCoverage.ts
+ *   npm run verify:switcher-coverage            # live OBS collection (user.ini SceneCollectionFile) + FILE_DIRECTORY/sources.db
  *   npx tsx scripts/verifySwitcherCoverage.ts --scene /path/to/scene.json --db /path/to/sources.db
  *
  * Exit 0 — all switchers have full coverage (or DB is empty/missing).
@@ -22,11 +22,13 @@ import sqlite3 from 'sqlite3';
 import { open } from 'sqlite';
 import { TABLE_NAMES } from '../lib/constants';
 import { buildStreamGroupName, type StreamGroupInput } from '../lib/streamGroupName';
+import { currentCollectionFile } from './importObsCollection/obsPaths';
 
 // ── CLI arg parsing ──────────────────────────────────────────────────────────
 
 function parseCoverageArgs(argv: string[]): { scenePath: string; dbPath: string } {
-  let scenePath = path.resolve(process.cwd(), 'obs-scene/SaT.json');
+  // Default to the collection OBS is actually on; the repo export is only a fallback for machines without OBS.
+  let scenePath = currentCollectionFile() ?? path.resolve(process.cwd(), 'obs-scene/SaT.json');
   let dbPath = path.join(path.resolve(process.env.FILE_DIRECTORY || './files'), 'sources.db');
 
   for (let i = 0; i < argv.length; i++) {

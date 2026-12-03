@@ -34,6 +34,7 @@
  */
 
 import { existsSync, readFileSync } from 'node:fs';
+import { sanitizeString } from '../lib/security';
 
 /**
  * Load .env.local (gitignored) into process.env before reading config, so the
@@ -194,7 +195,8 @@ function parseSheet(rows: string[][]): SheetTeam[] {
     for (const { index, role } of ROLE_COLUMNS) {
       const login = extractTwitchLogin(urls[index]);
       if (!login) continue;
-      const display = normalizeName(names[index] ?? '') || login;
+      // Same sanitizer addStream applies server-side, so a name like "Kris/Leuv" compares equal on re-runs.
+      const display = sanitizeString(normalizeName(names[index] ?? '')) || login;
       streamers.push({ team: teamName, name: display, login, role });
     }
     teams.push({ name: teamName, streamers });
