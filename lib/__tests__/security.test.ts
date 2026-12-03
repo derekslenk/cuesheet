@@ -52,6 +52,11 @@ describe('sanitizeString', () => {
   it('trims surrounding whitespace', () => {
     expect(sanitizeString('  hi  ')).toBe('hi');
   });
+  it('does not leave half an emoji when the cut splits a surrogate pair', () => {
+    const out = sanitizeString('x'.repeat(99) + '😀');
+    expect(out).toBe('x'.repeat(99));
+    expect(sanitizeString(out)).toBe(out);
+  });
   it('truncates to the default max length (100)', () => {
     expect(sanitizeString('x'.repeat(150))).toHaveLength(100);
   });
