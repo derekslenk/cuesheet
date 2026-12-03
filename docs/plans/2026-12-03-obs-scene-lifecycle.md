@@ -16,6 +16,9 @@ Two files. `lib/obsNames.ts` is the pure naming leaf: it imports only `cleanObsN
 
 ```ts
 // lib/obsNames.ts (client-safe leaf)
+// Note (cuesheet-66o.1 review, 2026-12-03): `StreamKey` below shipped as `StreamNamingInput`, and
+// `cleanObsName` lives in lib/cleanObsName.ts (re-exported from constants.ts) so this leaf imports no
+// module that validates EVENT_KEY on load.
 export interface TeamRow   { team_name: string | null; group_name?: string | null }   // null as the DB join can yield
 export interface StreamKey extends TeamRow { name: string }               // enough to NAME a stream
 export interface StreamRow extends StreamKey { id: number; url: string }  // enough to BUILD a stream

@@ -44,7 +44,7 @@ const cases: { row: StreamNamingInput; names: ReturnType<typeof obsNames> }[] = 
     },
   },
   {
-    // An empty group falls back to the team, as a null one does.
+    // An empty group_name falls back to team_name, as a null one does.
     row: { name: 'Solo', team_name: 'Red Team', group_name: '' },
     names: {
       teamScene: 'Red Team',

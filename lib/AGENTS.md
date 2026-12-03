@@ -39,7 +39,7 @@ Core, framework-agnostic logic for CueSheet — the Next.js web app that control
 - `obsClient.js` and `streamInputConfig.js` are **CommonJS** (`require`/`module.exports`); the rest are ESM TypeScript. Don't convert one to the other casually — they're imported across that boundary.
 - The OBS connection is a module-level singleton. `ensureConnected` de-dupes concurrent connects; event handlers null out `obs` on close/error so the next call reconnects. Read `OBS_WEBSOCKET_HOST`/`PORT`/`PASSWORD` from env.
 - `createStreamGroup` (V1) is the rollback target and must stay untouched when working on V2; `createStreamGroupV2` is the parallel path that can emit `ffmpeg_source` inputs. Flip `useFfmpegSource:false` to fall back per-stream.
-- Switcher-file values, OBS source names, and `SOURCE_SWITCHER_NAMES` must all stay mutually consistent. The `_stream` suffix and every other OBS name rule live in `obsNames.ts`; `obsClient.js`, `streamLabel.js` and `app/api/addStream/route.ts` still carry their own copies until the lifecycle module (cuesheet-66o) replaces them — change them together.
+- Switcher-file values, stream scene and stream input names, and `SOURCE_SWITCHER_NAMES` must all stay mutually consistent. The `_stream` suffix and every other OBS name rule live in `obsNames.ts`; `obsClient.js`, `streamLabel.js` and `app/api/addStream/route.ts` still carry their own copies until the lifecycle module (cuesheet-66o) replaces them — change them together.
 - Never close the DB inside a `withDb` callback; the singleton owns the lifecycle.
 
 ### Testing Requirements
@@ -57,6 +57,7 @@ Core, framework-agnostic logic for CueSheet — the Next.js web app that control
 
 ### Internal
 
+- `cleanObsName.ts` ← consumed by `constants.ts` (re-export) and `obsNames.ts`; `obsNames.ts` ← `streamGroupName.ts`.
 - `constants.ts` ← consumed by `obsClient.js`, `database.ts`, `security.ts` (screen lists), and the schema test.
 - `database.ts` ← `db.ts`; both ← API routes under `app/api/`.
 - `streamInputConfig.js` ← `obsClient.js` (`createStreamGroupV2`).
