@@ -62,15 +62,7 @@ export function ApiKeyPrompt({ show, onClose }: ApiKeyPromptProps) {
               id="apiKey"
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
-              className="w-full text-white focus:outline-none focus:ring-2 focus:ring-blue transition-all"
-              style={{
-                padding: '12px 24px',
-                background: 'rgba(7, 54, 66, 0.4)',
-                backdropFilter: 'blur(10px)',
-                border: '1px solid rgba(88, 110, 117, 0.3)',
-                borderRadius: '12px',
-                fontSize: '16px'
-              }}
+              className="input"
               placeholder="Enter your API key"
               autoFocus
             />
@@ -90,7 +82,7 @@ export function ApiKeyPrompt({ show, onClose }: ApiKeyPromptProps) {
               <button
                 type="button"
                 onClick={onClose}
-                className="btn-secondary px-4 py-2 transition-colors"
+                className="btn btn-secondary"
               >
                 Cancel
               </button>
