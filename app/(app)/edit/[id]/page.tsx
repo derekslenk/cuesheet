@@ -338,7 +338,7 @@ export default function EditStream() {
                 <button
                   type="button"
                   onClick={() => router.push('/')}
-                  className="btn-secondary"
+                  className="btn btn-secondary"
                 >
                   <span className="icon">❌</span>
                   Cancel
@@ -347,7 +347,7 @@ export default function EditStream() {
                 <button
                   type="button"
                   onClick={handleDelete}
-                  className="btn-danger"
+                  className="btn btn-danger"
                 >
                   <span className="icon">🗑️</span>
                   Delete Stream
