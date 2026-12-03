@@ -15,6 +15,7 @@
  * Exit 1 — one or more switchers are missing entries.
  */
 
+import { isMain } from '../lib/isMain';
 import * as fs from 'fs';
 import * as path from 'path';
 import sqlite3 from 'sqlite3';
@@ -195,7 +196,7 @@ export async function run(argv: string[]): Promise<void> {
   process.exitCode = 1;
 }
 
-if (import.meta.main) {
+if (isMain(import.meta)) {
   run(process.argv.slice(2)).catch((err) => {
     console.error('Fatal error:', err);
     process.exit(1);

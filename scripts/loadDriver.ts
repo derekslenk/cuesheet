@@ -40,6 +40,7 @@
  *   1 otherwise — so CI / operator pipelines can gate on the script result.
  */
 
+import { isMain } from '../lib/isMain';
 import fs from 'fs';
 import path from 'path';
 
@@ -200,7 +201,7 @@ export async function run(argv: string[]): Promise<void> {
   process.exitCode = slo.overallPass ? 0 : 1;
 }
 
-if (import.meta.main) {
+if (isMain(import.meta)) {
   run(process.argv.slice(2)).catch(err => {
     process.stderr.write(`Unhandled error: ${err instanceof Error ? err.message : String(err)}\n`);
     process.exit(2);

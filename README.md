@@ -444,7 +444,8 @@ npm run supervisor   # Run the Streamlink supervisor (streamlink+ffmpeg per stre
 ```bash
 npm run convert:browser-to-media     # Convert existing browser sources to ffmpeg_source Media Sources
 npm run verify:switcher-coverage     # Verify every webui-written name is covered by the OBS source switchers
-npm run clean:obs-collection         # Clean up an OBS scene collection (season transitions)
+npm run obs:import-collection -- --name "SaT <Season> <Year>"  # Install the clean base collection + season media folder, relaunch OBS on it
+npm run clean:obs-collection         # Strip a full season export down to the base layout (only when not importing SaT_base.json)
 npm run measure:switcher-latency     # Measure source-switch latency
 npm run remap:mac-obs-switcher-paths # Remap switcher .txt paths for a macOS OBS install
 npm run audit:sqlite-opens           # Audit SQLite open/close handling

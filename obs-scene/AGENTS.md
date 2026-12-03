@@ -16,6 +16,7 @@ OBS.
 | --- | --- |
 | `SaT.json` | Exported OBS scene collection (scenes, scene_order, group/source names like `<team>_<stream>_stream`). |
 | `SaT_Summer_2026.json` | Season-specific scene-collection export (the season/year-aware variant). |
+| `SaT_base.json` | Cleaned 10-scene base (1/2/4-Screen + infra, empty switchers, `C:/OBS/` media paths). Default source for `npm run obs:import-collection`. |
 
 ## Subdirectories
 | Dir | Purpose |
