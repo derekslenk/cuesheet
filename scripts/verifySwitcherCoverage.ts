@@ -32,18 +32,23 @@ import { collectionNameTaken } from './importObsCollection/collectionNameTaken';
 /**
  * The collection a running OBS is on, resolved to its file, or null when OBS is not
  * reachable. user.ini only persists the selection when OBS saves it (exit), so a live
- * OBS is asked directly. Any websocket failure other than "nothing listening" is fatal.
+ * OBS is asked directly. Only a refused connection means "OBS is closed"; any other
+ * websocket failure (wrong port, bad password, no subprotocol) is fatal.
  */
 async function liveCollectionFile(): Promise<{ file: string; name: string } | null> {
+  const host = process.env.OBS_WEBSOCKET_HOST ?? '127.0.0.1';
+  // The scene files are read from this machine, so the OBS we ask must be this machine's too.
+  if (!/^(127\.|localhost$)/.test(host)) throw new Error(`OBS_WEBSOCKET_HOST=${host} is not this machine; run this on the OBS host or pass --scene`);
   const obs = new OBSWebSocket();
   try {
-    await obs.connect(`ws://${process.env.OBS_WEBSOCKET_HOST ?? '127.0.0.1'}:${process.env.OBS_WEBSOCKET_PORT ?? '4455'}`, process.env.OBS_WEBSOCKET_PASSWORD || undefined);
+    await obs.connect(`ws://${host}:${process.env.OBS_WEBSOCKET_PORT ?? '4455'}`, process.env.OBS_WEBSOCKET_PASSWORD || undefined);
     const { currentSceneCollectionName: name } = await obs.call('GetSceneCollectionList');
     const file = collectionNameTaken(defaultScenesDir(), name, '');
     if (!file) throw new Error(`OBS is on collection "${name}" but no file in ${defaultScenesDir()} defines it`);
     return { file, name };
   } catch (e) {
-    if ((e as { code?: number }).code === -1) return null;
+    // obs-websocket-js wraps every socket error as code -1; only the message tells them apart.
+    if ((e as { code?: number }).code === -1 && /ECONNREFUSED/.test((e as Error).message)) return null;
     throw e;
   } finally {
     await obs.disconnect();
