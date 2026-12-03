@@ -160,7 +160,7 @@ export default function SettingsPage() {
               {isAuthenticated && (
                 <button
                   onClick={handleClearKey}
-                  className="btn-secondary text-sm"
+                  className="btn btn-secondary btn-sm"
                 >
                   Clear Key
                 </button>
@@ -179,15 +179,7 @@ export default function SettingsPage() {
                 id="apiKey"
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
-                className="w-full text-white focus:outline-none focus:ring-2 focus:ring-blue transition-all"
-                style={{
-                  padding: '12px 24px',
-                  background: 'rgba(7, 54, 66, 0.4)',
-                  backdropFilter: 'blur(10px)',
-                  border: '1px solid rgba(88, 110, 117, 0.3)',
-                  borderRadius: '12px',
-                  fontSize: '16px'
-                }}
+                className="input"
                 placeholder="Enter your API key"
               />
             </div>
@@ -237,7 +229,7 @@ export default function SettingsPage() {
             <button
               onClick={handleApplyPlayback}
               disabled={playbackBusy}
-              className="btn-secondary text-sm"
+              className="btn btn-secondary btn-sm"
             >
               {playbackBusy ? 'Applying…' : 'Apply to existing OBS sources'}
             </button>
@@ -247,7 +239,7 @@ export default function SettingsPage() {
           <div className="glass-panel p-6 border border-base01" style={{ marginTop: '24px' }}>
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-xl font-semibold text-white">Stream Label System</h2>
-              <button onClick={loadLabelHealth} className="btn-secondary text-sm">
+              <button onClick={loadLabelHealth} className="btn btn-secondary btn-sm">
                 Refresh
               </button>
             </div>

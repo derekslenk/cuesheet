@@ -51,7 +51,7 @@ export class ErrorBoundary extends Component<Props, State> {
             </button>
             <button
               onClick={() => this.setState({ hasError: false, error: undefined })}
-              className="btn-secondary"
+              className="btn btn-secondary"
             >
               <span className="icon">🔄</span>
               Try Again

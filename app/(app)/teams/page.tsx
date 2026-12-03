@@ -509,7 +509,7 @@ export default function Teams() {
                     <button
                       onClick={cancelEditing}
                       disabled={updatingTeamId === team.team_id}
-                      className="btn-secondary btn-sm"
+                      className="btn btn-secondary btn-sm"
                       title="Cancel editing"
                     >
                       <span className="icon">❌</span>
@@ -551,7 +551,7 @@ export default function Teams() {
                         <button
                           onClick={() => handleCreateGroup(team.team_id, team.team_name)}
                           disabled={creatingGroupForTeam === team.team_id || deletingTeamId === team.team_id || updatingTeamId === team.team_id}
-                          className="btn-success btn-sm"
+                          className="btn btn-success btn-sm"
                           title="Create OBS group"
                         >
                           <span className="icon">🎬</span>
@@ -562,7 +562,7 @@ export default function Teams() {
                         <button
                           onClick={() => handleClearInvalidGroup(team.team_id, team.team_name)}
                           disabled={updatingTeamId === team.team_id || deletingTeamId === team.team_id}
-                          className="btn-danger btn-sm"
+                          className="btn btn-danger btn-sm"
                           title="Clear invalid group assignment"
                         >
                           <span className="icon">🗑️</span>
@@ -583,7 +583,7 @@ export default function Teams() {
                       <button
                         onClick={() => startEditing(team)}
                         disabled={deletingTeamId === team.team_id || updatingTeamId === team.team_id}
-                        className="btn-secondary btn-sm"
+                        className="btn btn-secondary btn-sm"
                         title="Edit team"
                       >
                         <span className="icon">✏️</span>
@@ -601,7 +601,7 @@ export default function Teams() {
                       <button
                         onClick={() => handleDeleteTeam(team.team_id)}
                         disabled={deletingTeamId === team.team_id || updatingTeamId === team.team_id}
-                        className="btn-danger btn-sm"
+                        className="btn btn-danger btn-sm"
                         title="Delete team"
                       >
                         <span className="icon">🗑️</span>
@@ -682,7 +682,7 @@ export default function Teams() {
                         <button
                           onClick={closeBranding}
                           disabled={savingBrandingId === team.team_id}
-                          className="btn-secondary btn-sm"
+                          className="btn btn-secondary btn-sm"
                         >
                           <span className="icon">❌</span>
                           Cancel
