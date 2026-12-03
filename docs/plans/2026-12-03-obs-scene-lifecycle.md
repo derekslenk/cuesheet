@@ -12,13 +12,11 @@ Output of `/supermatt:improve-architecture` on 2026-12-03. Tracked as beads issu
 
 ## Proposed interface
 
-`lib/obsScenes.ts` (Design C from the review, with three adjustments).
+Two files. `lib/obsNames.ts` is the pure naming leaf: it imports only `cleanObsName` from `lib/constants.ts`, so the client page can reach it through `buildStreamGroupName` without pulling the OBS connection, `fs` or `path` into the browser bundle. `lib/obsScenes.ts` is the server-only lifecycle module (Design C from the review, with three adjustments); it imports the leaf and re-exports it so routes have one import.
 
 ```ts
-import type OBSWebSocket from 'obs-websocket-js';
-export type ObsCall = OBSWebSocket['call'];
-
-export interface TeamRow   { team_name: string; group_name?: string | null }
+// lib/obsNames.ts (client-safe leaf)
+export interface TeamRow   { team_name: string | null; group_name?: string | null }   // null as the DB join can yield
 export interface StreamKey extends TeamRow { name: string }               // enough to NAME a stream
 export interface StreamRow extends StreamKey { id: number; url: string }  // enough to BUILD a stream
 
@@ -31,13 +29,18 @@ export interface ObsNames {
 }
 export function obsNames(row: StreamKey): ObsNames;   // pure, total, the only composer of names
 
+// lib/obsScenes.ts (server only)
+import type OBSWebSocket from 'obs-websocket-js';
+export type ObsCall = OBSWebSocket['call'];
+export * from './obsNames';
+
 export class TeardownAborted extends Error { readonly streamScene: string; readonly switcher: string }
 
 export interface ObsScenes {
   ensureTeam(team: TeamRow): Promise<{ teamSceneUuid: string }>;
   ensureStream(row: StreamRow, opts?: { lockSources?: boolean }): Promise<{ teamSceneUuid: string; inputUrl: string }>;
   removeStream(row: StreamKey): Promise<ObsNames>;
-  removeTeam(team: TeamRow, streams: StreamKey[]): Promise<{ removedStreams: number }>;
+  removeTeam(team: TeamRow, streams: { name: string }[]): Promise<{ removedStreams: number }>;  // team fields merged inside
   applyPlaybackPolicy(): Promise<{ total: number; updated: string[]; skipped: string[]; failed: { inputName: string; error: string }[] }>;
 }
 export function makeObsScenes(call: ObsCall): ObsScenes;
@@ -46,7 +49,8 @@ export const { ensureTeam, ensureStream, removeStream, removeTeam, applyPlayback
 
 Invariants a caller must know:
 
-- `clean` is `cleanObsName` from `lib/constants.ts`. Names are byte-identical to today's. `buildStreamGroupName(row)` in `lib/streamGroupName.ts` becomes `obsNames(row).streamScene` so its eleven callers change nothing.
+- `clean` is `cleanObsName` from `lib/constants.ts`. Names are byte-identical to today's, including the null case: `obsNames` treats a null `team_name` and `group_name` as `''`, so `{ name: 'Solo', team_name: null, group_name: null }` still yields `_solo_stream` and `teamText` is `_text`. `buildStreamGroupName(row)` in `lib/streamGroupName.ts` becomes `obsNames(row).streamScene`, so its eleven callers (including `performance.ts` and `verifyGroups`, which pass null) and `streamGroupName.test.ts` change nothing.
+- `removeTeam` takes the stream rows as the teams DELETE route already selects them (`SELECT *` from streams, no team columns) and merges the team's `team_name` and `group_name` into each before naming.
 - Every `ensure*` is idempotent: each piece is check-then-create (scene, input, scene item, switcher entry, lock, transform). A second call with the same row changes nothing. Never stacks a duplicate scene item or switcher entry (today both can happen on re-add).
 - `ensureTeam` creates `teamText` only when `LABEL_RENDERER === 'obs'`, styled by `labelLayout.buildTeamTextSettings`; never under `html`.
 - `ensureStream` order: team scene, stream scene, stream input (kind and URL decided inside from `STREAM_USE_FFMPEG` and `relayUdpUrl(row.id)`), label for the active renderer, stream scene item in the team scene (1600x900 inner bounds), then append `streamScene` to every source switcher. Switcher registration is last so a switcher never references a half-built scene. `inputUrl` is what OBS was given.
@@ -104,14 +108,15 @@ What the implementation hides: the connection, every obs-websocket request name 
 Category 4, true external (OBS over obs-websocket). The module takes an `ObsCall` port typed as `OBSWebSocket['call']`, so request and response types come from obs-websocket-js for free.
 
 - **Production adapter:** `const liveCall: ObsCall = async (req, args) => (await (await import('./obsClient')).getOBSClient()).call(req, args);` The lazy import keeps the ESM-only obs-websocket-js out of jest's module graph. Routes import the pre-bound verbs and never touch the connection.
-- **Test adapter:** `lib/__tests__/fakeObs.ts`, `fakeObs(seed?)` returning `{ call, scenes, inputs, log, failOn }`. A stateful in-memory scene graph: answers GetSceneList, GetInputList, GetSceneItemList, GetInputSettings, GetSceneItemTransform (settles `sourceWidth` so `measureTextWidth` converges) and GetInputKindList from its maps; mutates on CreateScene, RemoveScene (which also drops items in other scenes that reference it, as OBS does), CreateInput (adds input and scene item), RemoveInput, SetInputSettings (honours `overlay`), SetInputMute, CreateSceneItem, RemoveSceneItem, SetSceneItemLocked, SetSceneItemTransform. Missing resource throws `{ code: 600 }`, duplicate create `{ code: 601 }`. `switchers: true` seeds the seven `ss_*` inputs with empty `sources`. `log` records every mutating request in order. `failOn(request, when, err)` reproduces the detach-failure scenario.
+- **Client safety:** `lib/obsScenes.ts` is never imported from a client component. The page (`app/(app)/page.tsx`, `'use client'`) reaches naming only through `lib/streamGroupName.ts`, which imports the `lib/obsNames.ts` leaf. A dynamic import does not keep a module out of the browser bundle, so the lifecycle module must not sit on that path.
+- **Test adapter:** `lib/testing/fakeObs.ts`, `fakeObs(seed?)` returning `{ call, scenes, inputs, log, failOn }`. It lives outside `__tests__` because `jest.config.js` treats every `.ts` file under `__tests__` as a suite and would fail it for containing no tests. A stateful in-memory scene graph: answers GetSceneList, GetInputList, GetSceneItemList, GetInputSettings, GetSceneItemTransform (settles `sourceWidth` so `measureTextWidth` converges) and GetInputKindList from its maps; mutates on CreateScene, RemoveScene (which also drops items in other scenes that reference it, as OBS does), CreateInput (adds input and scene item), RemoveInput, SetInputSettings (honours `overlay`), SetInputMute, CreateSceneItem, RemoveSceneItem, SetSceneItemLocked, SetSceneItemTransform. Missing resource throws `{ code: 600 }`, duplicate create `{ code: 601 }`. `switchers: true` seeds the seven `ss_*` inputs with empty `sources`. `log` records every mutating request in order. `failOn(request, when, err)` reproduces the detach-failure scenario.
 - **Internal seams**, unchanged in shape so the fake exercises them end to end: `streamInputConfig.js`, `streamLabel.js`, `labelLayout.js`.
 
 ## Testing strategy
 
 New tests at the interface:
 
-- `lib/__tests__/obsScenes.names.test.ts`: `obsNames` output equals a frozen fixture captured from today's `createStreamGroupV2`, `deleteStreamComponents`, `buildStreamGroupName` and `generateOBSSourceName` for the same inputs (byte identity). Include a name with spaces and mixed case.
+- `lib/__tests__/obsNames.test.ts`: `obsNames` output equals a frozen fixture captured from today's `createStreamGroupV2`, `deleteStreamComponents`, `buildStreamGroupName` and `generateOBSSourceName` for the same inputs (byte identity). Include a name with spaces and mixed case, and the null-team case.
 - `lib/__tests__/obsScenes.lifecycle.test.ts` on `fakeObs`:
   - `ensureStream` on an empty fake produces the expected scenes, inputs, scene items, lock state and one switcher entry per switcher, under both `LABEL_RENDERER` values.
   - `ensureStream` twice changes nothing on the second call (no duplicate items or switcher entries).
@@ -139,9 +144,9 @@ Incremental, old and new coexisting for a few commits, single switchover per rou
 
 ## Implementation steps
 
-1. **Pin today's names.** Write `lib/__tests__/obsScenes.names.test.ts` with fixtures captured by calling today's functions in a scratch script. Add `obsNames` and `ObsNames` to a new `lib/obsScenes.ts` (pure part only). Point `lib/streamGroupName.ts` at it. Delete `generateOBSSourceName` from addStream and the inline `_text` in teams POST later, in step 5. Scope: small.
-2. **Build the fake.** `lib/__tests__/fakeObs.ts` as specified, with its own smoke test that CreateInput adds an item, RemoveScene cascades, and `failOn` fires. Scope: medium.
-3. **Lifecycle verbs behind the seam.** Add `makeObsScenes`, `ensureTeam`, `ensureStream`, `removeStream`, `removeTeam`, `applyPlaybackPolicy`, `TeardownAborted` and `liveCall` to `lib/obsScenes.ts`, porting bodies from `createStreamGroupV2`, `createGroupIfNotExists`, `ensureTeamLabelText`, `deleteStreamComponents`, `deleteTeamComponents`, `addSourceToSwitcher`, `removeSourceFromSwitcher`. Move the native label code (`ensureStreamLabelInput`, `measureTextWidth`, `getAvailableTextInputKind`, the five-input layout block) into `lib/streamLabel.js` as `ensureNativeLabel`. Write `obsScenes.lifecycle.test.ts` first, red, then port until green. Scope: large; the bulk of the work.
+1. **Pin today's names.** Write `lib/__tests__/obsNames.test.ts` with fixtures captured by calling today's functions in a scratch script, including the null-team case. Create the pure leaf `lib/obsNames.ts` with `obsNames`, `ObsNames` and the row types; it imports only `cleanObsName`. Point `lib/streamGroupName.ts` at it and confirm `streamGroupName.test.ts` and `npm run build` still pass (the client page imports it). Delete `generateOBSSourceName` from addStream and the inline `_text` in teams POST later, in step 5. Scope: small.
+2. **Build the fake.** `lib/testing/fakeObs.ts` as specified, with `lib/__tests__/fakeObs.test.ts` checking that CreateInput adds an item, RemoveScene cascades, and `failOn` fires. Scope: medium.
+3. **Lifecycle verbs behind the seam.** Create `lib/obsScenes.ts` (server only) that re-exports the leaf and adds `makeObsScenes`, `ensureTeam`, `ensureStream`, `removeStream`, `removeTeam`, `applyPlaybackPolicy`, `TeardownAborted` and `liveCall`, porting bodies from `createStreamGroupV2`, `createGroupIfNotExists`, `ensureTeamLabelText`, `deleteStreamComponents`, `deleteTeamComponents`, `addSourceToSwitcher`, `removeSourceFromSwitcher`. Move the native label code (`ensureStreamLabelInput`, `measureTextWidth`, `getAvailableTextInputKind`, the five-input layout block) into `lib/streamLabel.js` as `ensureNativeLabel`. Write `obsScenes.lifecycle.test.ts` first, red, then port until green. Scope: large; the bulk of the work.
 4. **Switcher files.** Move `clearTextFilesForStream` to `lib/switcherFiles.ts` as `clearSwitcherFiles` with its test. Scope: small.
 5. **Move the routes.** In order: addStream, streams DELETE, teams DELETE, teams POST, createGroup (add the team-name fetch), syncGroups, obsPlaybackSettings. Retarget the three route tests. Run the existing route tests after each. Scope: medium.
 6. **Delete the old paths.** Remove from `obsClient.js`: `createStreamGroup`, `addSourceToGroup`, `createTextSource`, `getAvailableTextInputKind`, `addSourceToSwitcher`, `removeSourceFromSwitcher`, `createGroupIfNotExists`, `createStreamGroupV2`, `applyPlaybackSettingsToInputs`, `deleteStreamComponents`, `deleteTeamComponents`, `clearTextFilesForStream`, the helper trio, and the streamLabel and labelLayout imports. It keeps lines 1 to 120 and the connection exports. Delete `obsClient.teardown.test.js` and the two name tests in `streamLabelBrowserSource.test.js` in their own commit. Scope: small, mostly deletion.
