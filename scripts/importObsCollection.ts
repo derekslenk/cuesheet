@@ -13,8 +13,9 @@
  * `npm run clean:obs-collection -- --apply` afterwards.
  *
  * Re-running with the same --name is safe: an existing collection file with that
- * name is kept as-is (OBS may have saved into it) and the run proceeds to launch
- * and verify. Delete the file first if you want a fresh import.
+ * name is kept as-is (OBS may have saved into it), --from and media seeding are
+ * skipped, and the run proceeds to launch and verify. Delete the file first if
+ * you want a fresh import.
  *
  * USAGE:
  *   npm run obs:import-collection -- --name "SaT Winter 2026"
@@ -23,7 +24,7 @@
  *     [--media-dir "C:/OBS/SaT Winter 2026"]    # season folder for overlays/videos; default: <file-dir parent>/<name>.
  *                                               # Created, seeded with the previous season's files, and every
  *                                               # image/video source re-pointed at it. Swap in new assets there.
- *     [--scenes-dir <dir>] [--obs-exe <path>]   # default: Scoop OBS, else %APPDATA% / Program Files
+ *     [--scenes-dir <dir>] [--obs-exe <path>]   # default: Scoop OBS, else %APPDATA% / Program Files; macOS Library, Linux XDG config
  *     [--no-launch]                             # write the collection + seed the media folder, don't touch OBS
  *   Launch/verify is Windows-only (other OSes get the command to run). The verify
  *   step reads OBS_WEBSOCKET_HOST/PORT/PASSWORD from .env.local via the npm script.
@@ -54,7 +55,8 @@ function defaultScenesDir(): string {
     const scoop = join(home, 'scoop/persist/obs-studio/config/obs-studio/basic/scenes');
     return existsSync(scoop) ? scoop : join(process.env.APPDATA ?? '', 'obs-studio/basic/scenes');
   }
-  return join(home, 'Library/Application Support/obs-studio/basic/scenes');
+  if (process.platform === 'darwin') return join(home, 'Library/Application Support/obs-studio/basic/scenes');
+  return join(process.env.XDG_CONFIG_HOME ?? join(home, '.config'), 'obs-studio/basic/scenes');
 }
 
 function defaultObsExe(): string {
@@ -109,15 +111,18 @@ async function main(): Promise<void> {
   const taken = collectionNameTaken(scenesDir, name, target);
   if (taken) throw new Error(`${taken} already defines a collection named "${name}"; pick another --name or delete it first`);
 
-  const renamed = prepareCollection(JSON.parse(readFileSync(from, 'utf8')) as ObsCollection, name, fileDir);
-  const { collection, files } = relocateMedia(renamed, mediaDir);
-  const { copied, missing } = seedMedia(files, mediaDir);
-  if (files.length && missing.length === files.length) throw new Error(`none of the ${files.length} media files referenced by ${from} exist here; wrong --from or wrong machine?\n  ${missing.join('\n  ')}`);
-  console.log(`media folder ${mediaDir}: ${files.length} source(s) re-pointed, ${copied} file(s) copied${missing.length ? `, ${missing.length} missing (OBS will ask for them):\n  ${missing.join('\n  ')}` : ''}`);
-
   if (existsSync(target)) {
-    console.log(`${target} already exists; keeping it (delete it first for a fresh import)`);
+    // Re-run: keep what OBS may have saved into it and go straight to launch. Different name = different collection that happens to sanitize to the same filename.
+    let existing: string | undefined;
+    try { existing = JSON.parse(readFileSync(target, 'utf8')).name; } catch { /* unreadable: treated as a different collection below */ }
+    if (existing !== name) throw new Error(`${target} already exists but defines collection "${existing ?? '<unreadable>'}", not "${name}"; delete or rename it first`);
+    console.log(`${target} already exists; keeping it and skipping media seeding (delete it first for a fresh import)`);
   } else {
+    const renamed = prepareCollection(JSON.parse(readFileSync(from, 'utf8')) as ObsCollection, name, fileDir);
+    const { collection, files } = relocateMedia(renamed, mediaDir);
+    if (files.length && files.every((f) => !existsSync(f.from))) throw new Error(`none of the ${files.length} media files referenced by ${from} exist here; wrong --from or wrong machine?\n  ${files.map((f) => f.from).join('\n  ')}`);
+    const { copied, missing } = seedMedia(files, mediaDir);
+    console.log(`media folder ${mediaDir}: ${files.length} source(s) re-pointed, ${copied} file(s) copied${missing.length ? `, ${missing.length} missing (OBS will ask for them):\n  ${missing.join('\n  ')}` : ''}`);
     writeFileSync(target, JSON.stringify(collection));
     console.log(`wrote ${target} (${collection.sources.filter((s) => s.id === 'scene').length} scenes, switcher files under ${fileDir})`);
   }
