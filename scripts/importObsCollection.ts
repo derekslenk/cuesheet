@@ -120,7 +120,7 @@ async function main(): Promise<void> {
   } else {
     const renamed = prepareCollection(JSON.parse(readFileSync(from, 'utf8')) as ObsCollection, name, fileDir);
     const { collection, files } = relocateMedia(renamed, mediaDir);
-    if (files.length && files.every((f) => !existsSync(f.from))) throw new Error(`none of the ${files.length} media files referenced by ${from} exist here; wrong --from or wrong machine?\n  ${files.map((f) => f.from).join('\n  ')}`);
+    if (files.length && files.every((f) => !existsSync(f.from) && !existsSync(f.to))) throw new Error(`none of the ${files.length} media files referenced by ${from} exist here, and ${mediaDir} has none of them either; wrong --from or wrong machine?\n  ${files.map((f) => f.from).join('\n  ')}`);
     const { copied, missing } = seedMedia(files, mediaDir);
     console.log(`media folder ${mediaDir}: ${files.length} source(s) re-pointed, ${copied} file(s) copied${missing.length ? `, ${missing.length} missing (OBS will ask for them):\n  ${missing.join('\n  ')}` : ''}`);
     writeFileSync(target, JSON.stringify(collection));
