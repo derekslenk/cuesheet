@@ -8,7 +8,7 @@
  * actually contains.
  *
  * Usage:
- *   npm run verify:switcher-coverage            # live OBS collection (user.ini SceneCollectionFile) + FILE_DIRECTORY/sources.db
+ *   npm run verify:switcher-coverage            # collection OBS is on (websocket; user.ini when OBS is closed) + FILE_DIRECTORY/sources.db
  *   npx tsx scripts/verifySwitcherCoverage.ts --scene /path/to/scene.json --db /path/to/sources.db
  *
  * Exit 0 — every stream group is present in every switcher.
@@ -23,15 +23,45 @@ import sqlite3 from 'sqlite3';
 import { open } from 'sqlite';
 import { TABLE_NAMES } from '../lib/constants';
 import { buildStreamGroupName, type StreamGroupInput } from '../lib/streamGroupName';
-import { currentCollectionFile } from './importObsCollection/obsPaths';
+import OBSWebSocket from 'obs-websocket-js';
+import { currentCollectionFile, defaultScenesDir } from './importObsCollection/obsPaths';
+import { collectionNameTaken } from './importObsCollection/collectionNameTaken';
 
 // ── CLI arg parsing ──────────────────────────────────────────────────────────
 
-function parseCoverageArgs(argv: string[]): { scenePath: string; sceneSource: string; dbPath: string; allowEmpty: boolean } {
-  // Default to the collection OBS is actually on; the repo export is only a fallback for machines without OBS.
-  const live = currentCollectionFile();
-  let scenePath = live ?? path.resolve(process.cwd(), 'obs-scene/SaT.json');
-  let sceneSource = live ? 'from OBS user.ini' : 'REPO EXPORT FALLBACK, not the live OBS collection';
+/**
+ * The collection a running OBS is on, resolved to its file, or null when OBS is not
+ * reachable. user.ini only persists the selection when OBS saves it (exit), so a live
+ * OBS is asked directly. Any websocket failure other than "nothing listening" is fatal.
+ */
+async function liveCollectionFile(): Promise<{ file: string; name: string } | null> {
+  const obs = new OBSWebSocket();
+  try {
+    await obs.connect(`ws://${process.env.OBS_WEBSOCKET_HOST ?? '127.0.0.1'}:${process.env.OBS_WEBSOCKET_PORT ?? '4455'}`, process.env.OBS_WEBSOCKET_PASSWORD || undefined);
+    const { currentSceneCollectionName: name } = await obs.call('GetSceneCollectionList');
+    const file = collectionNameTaken(defaultScenesDir(), name, '');
+    if (!file) throw new Error(`OBS is on collection "${name}" but no file in ${defaultScenesDir()} defines it`);
+    return { file, name };
+  } catch (e) {
+    if ((e as { code?: number }).code === -1) return null;
+    throw e;
+  } finally {
+    await obs.disconnect();
+  }
+}
+
+/** Default scene: live OBS over websocket, else user.ini's last saved selection, else the repo export (labelled as such). */
+async function defaultScene(): Promise<{ scenePath: string; sceneSource: string }> {
+  const live = await liveCollectionFile();
+  if (live) return { scenePath: live.file, sceneSource: `from OBS websocket, collection "${live.name}"` };
+  const ini = currentCollectionFile();
+  if (ini) return { scenePath: ini, sceneSource: 'from OBS user.ini (OBS not reachable)' };
+  return { scenePath: path.resolve(process.cwd(), 'obs-scene/SaT.json'), sceneSource: 'REPO EXPORT FALLBACK, not the live OBS collection' };
+}
+
+function parseCoverageArgs(argv: string[]): { scenePath: string | null; sceneSource: string; dbPath: string; allowEmpty: boolean } {
+  let scenePath: string | null = null; // null: resolve with defaultScene()
+  let sceneSource = '';
   let dbPath = path.join(path.resolve(process.env.FILE_DIRECTORY || './files'), 'sources.db');
   const allowEmpty = argv.includes('--allow-empty');
 
@@ -117,7 +147,9 @@ async function queryStreams(dbFilePath: string): Promise<StreamGroupInput[]> {
 // ── Main ──────────────────────────────────────────────────────────────────────
 
 export async function run(argv: string[]): Promise<void> {
-  const { scenePath, sceneSource, dbPath, allowEmpty } = parseCoverageArgs(argv);
+  const args = parseCoverageArgs(argv);
+  const { dbPath, allowEmpty } = args;
+  const { scenePath, sceneSource } = args.scenePath ? { scenePath: args.scenePath, sceneSource: args.sceneSource } : await defaultScene();
 
   // Step 1: Parse scene JSON.
   if (!fs.existsSync(scenePath)) {
