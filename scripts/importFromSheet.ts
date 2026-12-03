@@ -34,7 +34,7 @@
  */
 
 import { existsSync, readFileSync } from 'node:fs';
-import { sanitizeString } from '../lib/security';
+import { parseSheet, extractTwitchLogin, normalizeName, type SheetStreamer, type SheetTeam } from './importFromSheet/parseSheet';
 
 /**
  * Load .env.local (gitignored) into process.env before reading config, so the
@@ -62,30 +62,6 @@ loadEnvLocal();
 const SHEET_ID = process.env.SHEET_ID ?? '';
 const SHEET_GID = process.env.SHEET_GID ?? '';
 const SHEET_CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${SHEET_GID}`;
-
-const ROLE_COLUMNS: Array<{ index: number; role: string }> = [
-  { index: 4, role: 'Key Courier' },
-  { index: 5, role: 'Tank' },
-  { index: 6, role: 'Healer' },
-  { index: 7, role: 'DPS' },
-  { index: 8, role: 'DPS' },
-  { index: 9, role: 'Standby' },
-  { index: 10, role: 'Standby' },
-];
-
-const TEMPLATE_TEAM_NAME = 'YOURTEAMNAMEHERE';
-
-interface SheetStreamer {
-  team: string;
-  name: string;
-  login: string;
-  role: string;
-}
-
-interface SheetTeam {
-  name: string;
-  streamers: SheetStreamer[];
-}
 
 interface ApiTeam {
   team_id: number;
@@ -150,58 +126,6 @@ function parseCsv(text: string): string[][] {
     rows.push(row);
   }
   return rows;
-}
-
-// --- Sheet interpretation ----------------------------------------------------
-
-/** Accepts https://www.twitch.tv/x, http://, bare twitch.tv/x, trailing slashes. */
-function extractTwitchLogin(value: string | undefined): string | null {
-  if (!value) return null;
-  const match = value.match(/twitch\.tv\/([A-Za-z0-9_]+)/i);
-  return match ? match[1].toLowerCase() : null;
-}
-
-function normalizeName(value: string): string {
-  return value.replace(/\s+/g, ' ').trim();
-}
-
-function parseSheet(rows: string[][]): SheetTeam[] {
-  // Group consecutive rows sharing the same non-empty column A into blocks.
-  const blocks: string[][][] = [];
-  let current: string[][] = [];
-  let currentKey = '';
-  for (const row of rows) {
-    const key = (row[0] ?? '').trim();
-    if (key && key === currentKey) {
-      current.push(row);
-    } else {
-      if (current.length > 0) blocks.push(current);
-      current = key ? [row] : [];
-      currentKey = key;
-    }
-  }
-  if (current.length > 0) blocks.push(current);
-
-  const teams: SheetTeam[] = [];
-  for (const block of blocks) {
-    const [names, , urls] = [block[0], block[1], block[2]];
-    const teamName = (names[2] ?? '').trim() || (names[0] ?? '').trim();
-    const slotNumber = (names[1] ?? '').trim();
-    // Skip the header block ("Helper"/"#") and the signup template.
-    if (!teamName || teamName === TEMPLATE_TEAM_NAME || !/^\d+$/.test(slotNumber)) continue;
-    if (!urls) continue; // block too short to carry Twitch URLs
-
-    const streamers: SheetStreamer[] = [];
-    for (const { index, role } of ROLE_COLUMNS) {
-      const login = extractTwitchLogin(urls[index]);
-      if (!login) continue;
-      // Same sanitizer addStream applies server-side, so a name like "Kris/Leuv" compares equal on re-runs.
-      const display = sanitizeString(normalizeName(names[index] ?? '')) || login;
-      streamers.push({ team: teamName, name: display, login, role });
-    }
-    teams.push({ name: teamName, streamers });
-  }
-  return teams;
 }
 
 // --- API helpers ---------------------------------------------------------------

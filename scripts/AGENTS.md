@@ -56,6 +56,7 @@ Operational tooling for CueSheet (the Next.js webui that drives OBS Studio for l
 |---|---|
 | `streamlink-supervisor/` | Streamlink→ffmpeg supervisor: RestartTracker, PortAllocator, command builders, StreamPipeline, `/health` server (see `streamlink-supervisor/AGENTS.md`) |
 | `importObsCollection/` | Pure transforms for the import (`prepareCollection`, `relocateMedia`), the `seedMedia` copy step, the `collectionNameTaken` scan and `obsPaths` (OBS config dir, current collection file; also used by `verifySwitcherCoverage`), each with `__tests__/` |
+| `importFromSheet/` | Pure sheet interpretation for `import:sheet` (`parseSheet`, `displayName` which mirrors the server's `sanitizeString` so re-runs stay in sync), with `__tests__/` |
 | `convertBrowserToMedia/` | Scene-collection browser→ffmpeg converter with OBS-running check, timestamped backup, dry-run diff (see `convertBrowserToMedia/AGENTS.md`) |
 | `loadDriver/` | setActive load driver internals: picker, schedule, classifier, stats, reporter (see `loadDriver/AGENTS.md`) |
 | `atomicWriteSoak/` | Atomic-write soak internals (`.ts` + `.mjs` ports): strategies, read classifier, soak loop, reporter (see `atomicWriteSoak/AGENTS.md`) |
@@ -72,7 +73,7 @@ Operational tooling for CueSheet (the Next.js webui that drives OBS Studio for l
 
 ### Testing Requirements
 
-- The six module subdirectories have `__tests__/` suites run by the repo-root Jest (`npm test`). Top-level utility/diagnostic scripts are not unit-tested.
+- The seven module subdirectories have `__tests__/` suites run by the repo-root Jest (`npm test`). Top-level utility/diagnostic scripts are not unit-tested.
 - Add tests to the relevant subdir's `__tests__/` when changing module logic.
 
 ### Common Patterns

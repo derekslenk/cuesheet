@@ -11,8 +11,9 @@
  *   npm run verify:switcher-coverage            # live OBS collection (user.ini SceneCollectionFile) + FILE_DIRECTORY/sources.db
  *   npx tsx scripts/verifySwitcherCoverage.ts --scene /path/to/scene.json --db /path/to/sources.db
  *
- * Exit 0 — all switchers have full coverage (or DB is empty/missing).
- * Exit 1 — one or more switchers are missing entries.
+ * Exit 0 — every stream group is present in every switcher.
+ * Exit 1 — entries missing, or nothing to verify (no switchers in the scene, or 0 streams
+ *          in the DB) unless --allow-empty is passed.
  */
 
 import { isMain } from '../lib/isMain';
@@ -26,20 +27,23 @@ import { currentCollectionFile } from './importObsCollection/obsPaths';
 
 // ── CLI arg parsing ──────────────────────────────────────────────────────────
 
-function parseCoverageArgs(argv: string[]): { scenePath: string; dbPath: string } {
+function parseCoverageArgs(argv: string[]): { scenePath: string; sceneSource: string; dbPath: string; allowEmpty: boolean } {
   // Default to the collection OBS is actually on; the repo export is only a fallback for machines without OBS.
-  let scenePath = currentCollectionFile() ?? path.resolve(process.cwd(), 'obs-scene/SaT.json');
+  const live = currentCollectionFile();
+  let scenePath = live ?? path.resolve(process.cwd(), 'obs-scene/SaT.json');
+  let sceneSource = live ? 'from OBS user.ini' : 'REPO EXPORT FALLBACK, not the live OBS collection';
   let dbPath = path.join(path.resolve(process.env.FILE_DIRECTORY || './files'), 'sources.db');
+  const allowEmpty = argv.includes('--allow-empty');
 
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--scene' && argv[i + 1]) {
-      scenePath = path.resolve(argv[++i]);
+      scenePath = path.resolve(argv[++i]); sceneSource = 'from --scene';
     } else if (argv[i] === '--db' && argv[i + 1]) {
       dbPath = path.resolve(argv[++i]);
     }
   }
 
-  return { scenePath, dbPath };
+  return { scenePath, sceneSource, dbPath, allowEmpty };
 }
 
 // ── Type helpers ─────────────────────────────────────────────────────────────
@@ -113,7 +117,7 @@ async function queryStreams(dbFilePath: string): Promise<StreamGroupInput[]> {
 // ── Main ──────────────────────────────────────────────────────────────────────
 
 export async function run(argv: string[]): Promise<void> {
-  const { scenePath, dbPath } = parseCoverageArgs(argv);
+  const { scenePath, sceneSource, dbPath, allowEmpty } = parseCoverageArgs(argv);
 
   // Step 1: Parse scene JSON.
   if (!fs.existsSync(scenePath)) {
@@ -124,12 +128,14 @@ export async function run(argv: string[]): Promise<void> {
   const sceneJson = JSON.parse(fs.readFileSync(scenePath, 'utf8')) as SceneCollection;
   const switcherCoverage = parseSwitcherCoverage(sceneJson);
 
+  // OBS only writes this file when it saves (deferred after a change, on exit), so say how old it is.
+  const ageSec = Math.round((Date.now() - fs.statSync(scenePath).mtimeMs) / 1000);
+  console.log(`Scene: ${scenePath} (${sceneSource}; saved ${ageSec}s ago)`);
   if (switcherCoverage.size === 0) {
-    console.warn('⚠️  No source_switcher sources found in scene file.');
+    console.error('❌ No source_switcher sources found in scene file; nothing to verify.');
+    if (!allowEmpty) { process.exitCode = 1; return; }
   } else {
-    console.log(
-      `Scene: ${path.basename(scenePath)} — switchers: ${[...switcherCoverage.keys()].sort().join(', ')}`,
-    );
+    console.log(`  switchers: ${[...switcherCoverage.keys()].sort().join(', ')}`);
   }
 
   // Step 2: Load streams from DB, handling missing DB/tables gracefully.
@@ -157,10 +163,11 @@ export async function run(argv: string[]): Promise<void> {
   const totalExpected = streamGroupNames.length * numSwitchers;
 
   if (streamGroupNames.length === 0) {
-    console.log(
-      `✅ Switcher coverage check: 0 stream groups × ${numSwitchers} switchers = 0 expected; 0 matched`,
-    );
-    return;
+    // Zero streams means nothing was verified; that is only a pass when the caller says so (--allow-empty).
+    console.log(`DB: ${dbPath} — 0 streams for event ${TABLE_NAMES.STREAMS}`);
+    if (allowEmpty) { console.log('✅ Switcher coverage check: 0 stream groups; nothing to verify (--allow-empty)'); return; }
+    console.error('❌ Switcher coverage check: 0 streams loaded; nothing verified. Check FILE_DIRECTORY/EVENT_KEY, or pass --allow-empty.');
+    process.exitCode = 1; return;
   }
 
   // Step 4: Check coverage per switcher.
