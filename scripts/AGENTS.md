@@ -55,7 +55,7 @@ Operational tooling for CueSheet (the Next.js webui that drives OBS Studio for l
 | Subdirectory | Description |
 |---|---|
 | `streamlink-supervisor/` | Streamlink→ffmpeg supervisor: RestartTracker, PortAllocator, command builders, StreamPipeline, `/health` server (see `streamlink-supervisor/AGENTS.md`) |
-| `importObsCollection/` | Pure transforms for the import (`prepareCollection`, `relocateMedia`) and the `seedMedia` copy step, each with `__tests__/` |
+| `importObsCollection/` | Pure transforms for the import (`prepareCollection`, `relocateMedia`), the `seedMedia` copy step and the `collectionNameTaken` scan, each with `__tests__/` |
 | `convertBrowserToMedia/` | Scene-collection browser→ffmpeg converter with OBS-running check, timestamped backup, dry-run diff (see `convertBrowserToMedia/AGENTS.md`) |
 | `loadDriver/` | setActive load driver internals: picker, schedule, classifier, stats, reporter (see `loadDriver/AGENTS.md`) |
 | `atomicWriteSoak/` | Atomic-write soak internals (`.ts` + `.mjs` ports): strategies, read classifier, soak loop, reporter (see `atomicWriteSoak/AGENTS.md`) |

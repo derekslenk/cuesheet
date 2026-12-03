@@ -28,13 +28,14 @@
  *   Launch/verify is Windows-only (other OSes get the command to run). The verify
  *   step reads OBS_WEBSOCKET_HOST/PORT/PASSWORD from .env.local via the npm script.
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { dirname, join, resolve } from 'path';
 import { spawn, exec as execCb } from 'child_process';
 import { promisify } from 'util';
 import OBSWebSocket from 'obs-websocket-js';
 import { prepareCollection, relocateMedia, ObsCollection } from './importObsCollection/prepare';
 import { seedMedia } from './importObsCollection/seedMedia';
+import { collectionNameTaken } from './importObsCollection/collectionNameTaken';
 import { isObsRunning } from './convertBrowserToMedia/obsRunningCheck';
 
 const exec = promisify(execCb);
@@ -59,16 +60,6 @@ function defaultScenesDir(): string {
 function defaultObsExe(): string {
   return [join(home, 'scoop/apps/obs-studio/current/bin/64bit/obs64.exe'), 'C:/Program Files/obs-studio/bin/64bit/obs64.exe']
     .find(existsSync) ?? '';
-}
-
-/** Name of the collection another file in scenesDir already defines, if any. OBS resolves --collection by this field, not by filename. */
-function collectionNameTaken(scenesDir: string, name: string, except: string): string | null {
-  for (const f of readdirSync(scenesDir).filter((f) => f.endsWith('.json'))) {
-    const p = join(scenesDir, f);
-    if (resolve(p) === resolve(except)) continue;
-    try { if (JSON.parse(readFileSync(p, 'utf8')).name === name) return p; } catch { /* not a collection file */ }
-  }
-  return null;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
