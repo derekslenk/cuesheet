@@ -22,6 +22,13 @@ describe('seedMedia', () => {
     expect(seedMedia(files, season)).toEqual({ copied: 2, missing: [join(old, 'gone.png')] });
     expect(readFileSync(join(season, 'bg.png'), 'utf8')).toBe('summer-bg');
     expect(existsSync(join(season, 'gone.png'))).toBe(false);
+    expect(existsSync(join(season, 'bg.png.tmp'))).toBe(false);
+
+    // a leftover .tmp from an interrupted copy is overwritten, never kept as the target
+    writeFileSync(join(season, 'intro.mp4.tmp'), 'half');
+    rmSync(join(season, 'intro.mp4'));
+    expect(seedMedia(files, season).copied).toBe(1);
+    expect(readFileSync(join(season, 'intro.mp4'), 'utf8')).toBe('summer-intro');
 
     // operator swaps in this season's asset, then re-runs: it must survive
     writeFileSync(join(season, 'bg.png'), 'winter-bg');
