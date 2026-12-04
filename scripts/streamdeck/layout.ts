@@ -50,7 +50,7 @@ export const HOME_SLOT_KEYS: Record<Slot, number> = {
  * stays the one key that changes what viewers see. Layout scenes sit at the right
  * edge of each group's row; show scenes fill the middle block (cols 2-4).
  *   Row0: . . STARTING BRB ENDING . . 1-SCR
- *   Row1: . . DONOR RESOURCES MOVIES . . 2-SCR
+ *   Row1: . . DONOR . . . . 2-SCR
  *   Row2: . . . . . . . 4-SCR
  */
 export const HOME_SCENE_KEYS: Record<SceneName, { key: number; label: string }> = {
@@ -61,8 +61,6 @@ export const HOME_SCENE_KEYS: Record<SceneName, { key: number; label: string }> 
   BRB: { key: 3, label: 'BRB' },
   Ending: { key: 4, label: 'ENDING' },
   Donor: { key: 10, label: 'DONOR' },
-  Resources: { key: 11, label: 'RESOURCES' },
-  Movies: { key: 12, label: 'MOVIES' },
 }
 
 /** Home (Level 0): global action keys, bottom-right. */

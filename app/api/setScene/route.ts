@@ -6,7 +6,7 @@ import type { ObsClient } from '@/types/obsClient';
 // the Stream Deck can cue (scripts/streamdeck/layout.ts HOME_SCENE_KEYS).
 const VALID_SCENES = [
   '1-Screen', '2-Screen', '4-Screen',
-  'Starting', 'BRB', 'Ending', 'Donor', 'Resources', 'Movies',
+  'Starting', 'BRB', 'Ending', 'Donor',
 ] as const;
 type ValidScene = typeof VALID_SCENES[number];
 
