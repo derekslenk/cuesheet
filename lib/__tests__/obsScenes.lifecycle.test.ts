@@ -265,6 +265,21 @@ describe('ensureStream', () => {
     expect(obs.inputs.get(names.streamInput)).toMatchObject({ kind: 'ffmpeg_source', muted: true });
   });
 
+  it('keeps a replacement input a concurrent ensure made during a kind flip', async () => {
+    const { obs, scenes } = setup('html');
+    process.env.STREAM_USE_FFMPEG = 'false';
+    await scenes.ensureStream(row);
+    process.env.STREAM_USE_FFMPEG = 'true';
+    // The other ensure removes and recreates the input between our read and our removal.
+    obs.failOn('RemoveInput', () => {
+      if (obs.inputs.get(names.streamInput)!.uuid === 'other-writer') return false;
+      obs.inputs.set(names.streamInput, { uuid: 'other-writer', kind: 'ffmpeg_source', settings: {}, muted: true });
+      return false;
+    }, 0);
+    await scenes.ensureStream(row);
+    expect(obs.inputs.get(names.streamInput)).toMatchObject({ uuid: 'other-writer', settings: { input: relayUdpUrl(42) } });
+  });
+
   it('throws when the stream scene cannot be created', async () => {
     const { obs, scenes } = setup('html');
     obs.failOn('CreateScene', (a) => a.sceneName === names.streamScene, 500);

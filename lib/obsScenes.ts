@@ -104,8 +104,8 @@ export function makeObsScenes(call: ObsCall): ObsScenes {
     const current = inputs.find((i) => i.inputName === inputName);
     // OBS can't change an input's kind, so after a STREAM_USE_FFMPEG flip the old input is replaced.
     if (current && current.inputKind !== inputKind) {
-      // 600: a concurrent ensure already removed it.
-      await call('RemoveInput', { inputName }).catch((e) => {
+      // By uuid, so a late removal can't delete a concurrent ensure's replacement; 600 means it's already gone.
+      await call('RemoveInput', { inputUuid: current.inputUuid as string }).catch((e) => {
         if ((e as { code?: number }).code !== 600) throw e;
       });
     }
