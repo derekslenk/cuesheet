@@ -2,8 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getOBSClient } from '../../../lib/obsClient';
 import type { ObsClient } from '@/types/obsClient';
 
-// Valid scene names for this application
-const VALID_SCENES = ['1-Screen', '2-Screen', '4-Screen'] as const;
+// Valid scene names for this application: the layout scenes plus the show scenes
+// the Stream Deck can cue (scripts/streamdeck/layout.ts HOME_SCENE_KEYS).
+const VALID_SCENES = [
+  '1-Screen', '2-Screen', '4-Screen',
+  'Starting', 'BRB', 'Ending', 'Donor', 'Resources', 'Movies',
+] as const;
 type ValidScene = typeof VALID_SCENES[number];
 
 export async function POST(request: NextRequest) {

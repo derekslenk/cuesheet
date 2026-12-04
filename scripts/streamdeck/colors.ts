@@ -24,6 +24,8 @@ export const COLORS = {
   navText: { r: 205, g: 205, b: 214 },
   ok: { r: 40, g: 200, b: 80 }, // success flash
   error: { r: 200, g: 48, b: 48 }, // failure flash
+  program: { r: 190, g: 30, b: 30 }, // OBS tally: scene is on air
+  preview: { r: 30, g: 140, b: 60 }, // OBS tally: scene is in Preview, GO LIVE cuts to it
 } as const
 
 /** Truncate to maxChars, appending an ellipsis when shortened. */

@@ -1,5 +1,5 @@
-import { planKeys, streamsForTeam, activeStreamName, type PlanData } from '../plan.js'
-import { HOME_SLOT_KEYS, HOME_ACTION_KEYS, NAV, ITEM_KEYS, CAPACITY } from '../layout.js'
+import { planKeys, streamsForTeam, activeStreamName, slotStreamDown, escalatedStreamIds, type PlanData } from '../plan.js'
+import { HOME_SLOT_KEYS, HOME_SCENE_KEYS, HOME_ACTION_KEYS, NAV, ITEM_KEYS, CAPACITY } from '../layout.js'
 import { COLORS } from '../colors.js'
 import { buildReverseIndex } from '../reverseLookup.js'
 import type { DeckState } from '../stateMachine.js'
@@ -56,9 +56,57 @@ describe('home plan', () => {
     expect(k.accent).toBeUndefined()
   })
   it('renders the global action keys', () => {
-    expect(plan.get(HOME_ACTION_KEYS.scene1)?.subtitle).toBe('1 SCR')
+    expect(plan.get(HOME_SCENE_KEYS['1-Screen'].key)?.subtitle).toBe('1 SCR')
+    expect(plan.get(HOME_SCENE_KEYS.Starting.key)?.subtitle).toBe('STARTING')
     expect(plan.get(HOME_ACTION_KEYS.goLive)?.subtitle).toBe('GO LIVE')
     expect(plan.get(HOME_ACTION_KEYS.refresh)?.subtitle).toBe('REFRESH')
+  })
+  it('without health or scene data: no outlines, plain scene keys, RESTART shows unknown', () => {
+    expect(plan.get(HOME_SLOT_KEYS.large)?.border).toBeUndefined()
+    expect(plan.get(HOME_SCENE_KEYS.BRB.key)?.bg).toEqual(COLORS.nav)
+    expect(plan.get(HOME_ACTION_KEYS.restartCrashed)).toMatchObject({ subtitle: 'SUP ?', dim: true })
+  })
+})
+
+describe('home plan: tally, health, restart', () => {
+  const withSources = streams.map((s) => ({ ...s, obs_source_name: `src_${s.id}` }))
+  const base: PlanData = {
+    ...data,
+    streams: withSources,
+    active: { large: 'jellyfish_palpatine_stream', left: 'jellyfish_vader_stream' },
+  }
+  const home: DeckState = { level: 'home', slot: null, teamId: null, page: 0 }
+
+  it('colours Program red and Preview green, and names the Preview on GO LIVE', () => {
+    const plan = planKeys(home, { ...base, scenes: { program: '4-Screen', preview: 'BRB' } })
+    expect(plan.get(HOME_SCENE_KEYS['4-Screen'].key)?.bg).toEqual(COLORS.program)
+    expect(plan.get(HOME_SCENE_KEYS.BRB.key)?.bg).toEqual(COLORS.preview)
+    expect(plan.get(HOME_SCENE_KEYS.Ending.key)?.bg).toEqual(COLORS.nav)
+    expect(plan.get(HOME_ACTION_KEYS.goLive)?.title).toBe('BRB')
+  })
+
+  it('Program wins when Preview and Program are the same scene, and GO LIVE names nothing', () => {
+    const plan = planKeys(home, { ...base, scenes: { program: 'BRB', preview: 'BRB' } })
+    expect(plan.get(HOME_SCENE_KEYS.BRB.key)?.bg).toEqual(COLORS.program)
+    expect(plan.get(HOME_ACTION_KEYS.goLive)?.title).toBeUndefined()
+  })
+
+  it('outlines a slot whose stream is not running, or not supervised at all', () => {
+    const health = new Map([['src_10', 'running']]) // src_11 (Vader, left) missing
+    const plan = planKeys(home, { ...base, health })
+    expect(plan.get(HOME_SLOT_KEYS.large)?.border).toBeUndefined()
+    expect(plan.get(HOME_SLOT_KEYS.left)?.border).toEqual(COLORS.error)
+    expect(plan.get(HOME_SLOT_KEYS.right)?.border).toBeUndefined() // empty slot
+    expect(slotStreamDown('left', { ...base, health: new Map([['src_11', 'escalated']]) })).toBe(true)
+  })
+
+  it('RESTART counts escalated streams and dims at zero', () => {
+    const down = new Map([['src_10', 'escalated'], ['src_11', 'escalated'], ['src_12', 'running']])
+    expect(planKeys(home, { ...base, health: down }).get(HOME_ACTION_KEYS.restartCrashed))
+      .toMatchObject({ subtitle: '2 DOWN', bg: COLORS.error })
+    expect(planKeys(home, { ...base, health: new Map([['src_10', 'running']]) })
+      .get(HOME_ACTION_KEYS.restartCrashed)).toMatchObject({ subtitle: '0 DOWN', dim: true })
+    expect(escalatedStreamIds(down)).toEqual(['src_10', 'src_11'])
   })
 })
 

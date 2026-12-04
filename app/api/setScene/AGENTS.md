@@ -4,7 +4,7 @@
 # setScene
 
 ## Purpose
-`POST /api/setScene` switches the OBS layout scene. Body: `{ sceneName }`, restricted to `1-Screen`, `2-Screen`, `4-Screen`. If studio mode is enabled it sets the preview scene (caller then triggers a transition); otherwise it sets the program scene directly.
+`POST /api/setScene` switches the OBS layout scene. Body: `{ sceneName }`, restricted to the layout scenes (`1-Screen`, `2-Screen`, `4-Screen`) and the show scenes the Stream Deck cues (`Starting`, `BRB`, `Ending`, `Donor`, `Resources`, `Movies`). If studio mode is enabled it sets the preview scene (caller then triggers a transition); otherwise it sets the program scene directly.
 
 ## Key Files
 | File | Description |

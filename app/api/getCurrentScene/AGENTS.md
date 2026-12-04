@@ -4,12 +4,12 @@
 # getCurrentScene
 
 ## Purpose
-`GET /api/getCurrentScene` returns the name of OBS's current program scene via the `GetCurrentProgramScene` WebSocket request. Read-only OBS query, no DB access.
+`GET /api/getCurrentScene` returns OBS's current Program scene (`sceneName`) and, in Studio Mode, the Preview scene (`previewSceneName`, otherwise `null`). Read-only. Read-only OBS query, no DB access.
 
 ## Key Files
 | File | Description |
 | --- | --- |
-| `route.ts` | `GET` handler. Uses the shared `getOBSClient()` connection and returns `{ success, data: { sceneName }, message }`; OBS errors return HTTP 500. |
+| `route.ts` | `GET` handler. Uses the shared `getOBSClient()` connection and returns `{ success, data: { sceneName, previewSceneName }, message }`; OBS errors return HTTP 500. |
 
 ## For AI Agents
 ### Working In This Directory

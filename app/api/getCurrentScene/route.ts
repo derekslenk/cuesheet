@@ -9,12 +9,16 @@ export async function GET() {
     // Get the current program scene
     const response = await obsClient.call('GetCurrentProgramScene');
     const { currentProgramSceneName } = response;
-    
-    console.log(`Current OBS scene: ${currentProgramSceneName}`);
-    
+
+    // Preview only exists in Studio Mode; null otherwise (the deck's tally reads it).
+    const { studioModeEnabled } = await obsClient.call('GetStudioModeEnabled');
+    const previewSceneName = studioModeEnabled
+      ? (await obsClient.call('GetCurrentPreviewScene')).currentPreviewSceneName
+      : null;
+
     return NextResponse.json({
       success: true,
-      data: { sceneName: currentProgramSceneName },
+      data: { sceneName: currentProgramSceneName, previewSceneName },
       message: 'Current scene retrieved successfully'
     });
   } catch (obsError) {

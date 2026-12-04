@@ -34,11 +34,25 @@ The deck is **opt-in**: it is deliberately *not* part of `--which both`, so plai
 
 ## Layout (XL = 8 columns × 4 rows)
 
-- **Home:** the 7 slots arranged like the webui — `LARGE` (row 1), `LEFT`/`RIGHT`
-  (row 2), and the four corners as a 2×2 (rows 3–4) — each showing its current
-  streamer. Scene-layout keys (`1 SCR` / `2 SCR` / `4 SCR`) sit at the right edge of
-  each group's row; `GO LIVE` (OBS Studio-Mode transition) and `REFRESH` (force the
-  deck to re-poll) are bottom-right.
+- **Home:**
+
+  ```
+        c0     c1     c2        c3         c4      c5       c6        c7
+  r0  LARGE    ·    STARTING  BRB        ENDING    ·        ·        1 SCR
+  r1  LEFT   RIGHT  DONOR     RESOURCES  MOVIES    ·        ·        2 SCR
+  r2  TOP L  TOP R    ·         ·          ·       ·        ·        4 SCR
+  r3  BOT L  BOT R    ·         ·          ·     RESTART  REFRESH   GO LIVE
+  ```
+
+  - **Slots** (cols 0–1) show their current streamer, laid out like the webui. A
+    **red outline** means that slot's stream is not `running` on the supervisor.
+  - **Scene keys** (layout scenes in col 7, show scenes in cols 2–4) set **Preview** in
+    Studio Mode, so `GO LIVE` stays the only key that changes what viewers see. Tally:
+    **red** = on Program, **green** = in Preview. `GO LIVE` shows the Preview scene
+    name when it differs from Program.
+  - **`RESTART`** shows how many streams the supervisor has escalated and restarts
+    them all (dim at zero; `SUP ?` when the supervisor is unreachable).
+  - `REFRESH` forces a full re-poll.
 - **Teams / Streamers:** a paginated list (29 per page) with `BACK` (key 24),
   `‹` prev page (30), `›` next page (31).
 

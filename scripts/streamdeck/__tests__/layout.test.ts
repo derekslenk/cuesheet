@@ -4,6 +4,7 @@ import {
   ITEM_KEYS,
   CAPACITY,
   HOME_SLOT_KEYS,
+  HOME_SCENE_KEYS,
   HOME_ACTION_KEYS,
   pageCount,
   clampPage,
@@ -38,11 +39,14 @@ describe('layout key map', () => {
     expect(new Set(keys).size).toBe(7)
   })
 
-  it('home action keys do not collide with home slot keys', () => {
-    const slotKeys = new Set<number>(Object.values(HOME_SLOT_KEYS))
-    for (const k of Object.values(HOME_ACTION_KEYS)) {
-      expect(slotKeys.has(k)).toBe(false)
-    }
+  it('home slot, scene and action keys are all distinct and on the deck', () => {
+    const all = [
+      ...Object.values(HOME_SLOT_KEYS),
+      ...Object.values(HOME_SCENE_KEYS).map((s) => s.key),
+      ...Object.values(HOME_ACTION_KEYS),
+    ]
+    expect(new Set(all).size).toBe(all.length)
+    for (const k of all) expect(k >= 0 && k < KEY_COUNT).toBe(true)
   })
 })
 

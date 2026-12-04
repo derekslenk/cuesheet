@@ -2,6 +2,7 @@
 // produce a Map<keyIndex, KeySpec>. No device, no canvas — fully unit-testable.
 import {
   HOME_SLOT_KEYS,
+  HOME_SCENE_KEYS,
   HOME_ACTION_KEYS,
   NAV,
   ITEM_KEYS,
@@ -11,7 +12,7 @@ import {
 import { COLORS } from './colors.js'
 import type { KeySpec } from './render.js'
 import type { DeckState } from './stateMachine.js'
-import type { ActiveMap } from './cuesheetClient.js'
+import type { ActiveMap, SceneName, SceneState } from './cuesheetClient.js'
 import type { Slot, Stream, Team } from './types.js'
 
 const SLOT_LABELS: Record<Slot, string> = {
@@ -29,6 +30,30 @@ export interface PlanData {
   streams: readonly Stream[]
   active: ActiveMap
   reverseIndex: Map<string, number>
+  /** Supervisor status by obs_source_name; null/undefined = supervisor unknown or unreachable. */
+  health?: Map<string, string> | null
+  /** OBS Program/Preview; null/undefined = unknown. */
+  scenes?: SceneState | null
+}
+
+/** The stream shown in a slot, via getActive -> reverse index. */
+function activeStream(slot: Slot, data: PlanData): Stream | undefined {
+  const group = data.active[slot]
+  const id = group ? data.reverseIndex.get(group) : undefined
+  return id == null ? undefined : data.streams.find((s) => s.id === id)
+}
+
+/** True when the supervisor is known and the slot's stream is not running (missing counts as down). */
+export function slotStreamDown(slot: Slot, data: PlanData): boolean {
+  const stream = activeStream(slot, data)
+  if (!stream || !data.health) return false
+  return data.health.get(stream.obs_source_name) !== 'running'
+}
+
+/** Supervised streams the crash-loop guard gave up on; these are what RESTART brings back. */
+export function escalatedStreamIds(health: Map<string, string> | null | undefined): string[] {
+  if (!health) return []
+  return [...health].filter(([, status]) => status === 'escalated').map(([id]) => id)
 }
 
 /** Enabled streams for a team, in roster order. */
@@ -38,15 +63,25 @@ export function streamsForTeam(streams: readonly Stream[], teamId: number): Stre
 
 /** Resolve the streamer name currently shown in a slot (via getActive -> reverse index). */
 export function activeStreamName(slot: Slot, data: PlanData): string | null {
-  const group = data.active[slot]
-  if (!group) return null
-  const id = data.reverseIndex.get(group)
-  if (id == null) return null
-  return data.streams.find((s) => s.id === id)?.name ?? null
+  return activeStream(slot, data)?.name ?? null
 }
 
 function actionKey(label: string): KeySpec {
   return { subtitle: label, bg: COLORS.nav, fg: COLORS.navText }
+}
+
+/** Scene key with OBS tally colours: red on Program, green on Preview (Program wins). */
+function sceneKey(scene: SceneName, label: string, scenes: SceneState | null | undefined): KeySpec {
+  if (scenes?.program === scene) return { subtitle: label, bg: COLORS.program }
+  if (scenes?.preview === scene) return { subtitle: label, bg: COLORS.preview }
+  return actionKey(label)
+}
+
+function restartKey(health: Map<string, string> | null | undefined): KeySpec {
+  if (!health) return { ...actionKey('SUP ?'), title: 'RESTART', dim: true }
+  const n = escalatedStreamIds(health).length
+  if (n === 0) return { ...actionKey('0 DOWN'), title: 'RESTART', dim: true }
+  return { title: 'RESTART', subtitle: `${n} DOWN`, bg: COLORS.error }
 }
 
 /** Build the full key plan for the current state. Keys absent from the map are blanked. */
@@ -61,13 +96,19 @@ export function planKeys(state: DeckState, data: PlanData): Map<number, KeySpec>
         subtitle: name ?? '—',
         bg: name ? COLORS.plate : COLORS.empty,
         accent: name ? COLORS.accent : undefined,
+        border: slotStreamDown(slot, data) ? COLORS.error : undefined,
       })
     }
-    plan.set(HOME_ACTION_KEYS.scene1, actionKey('1 SCR'))
-    plan.set(HOME_ACTION_KEYS.scene2, actionKey('2 SCR'))
-    plan.set(HOME_ACTION_KEYS.scene4, actionKey('4 SCR'))
-    plan.set(HOME_ACTION_KEYS.goLive, actionKey('GO LIVE'))
+    for (const scene of Object.keys(HOME_SCENE_KEYS) as SceneName[]) {
+      const { key, label } = HOME_SCENE_KEYS[scene]
+      plan.set(key, sceneKey(scene, label, data.scenes))
+    }
+    // GO LIVE names what it will cut to, when Preview differs from Program.
+    const preview = data.scenes?.preview
+    const cueing = preview && preview !== data.scenes?.program ? preview : undefined
+    plan.set(HOME_ACTION_KEYS.goLive, { ...actionKey('GO LIVE'), title: cueing })
     plan.set(HOME_ACTION_KEYS.refresh, actionKey('REFRESH'))
+    plan.set(HOME_ACTION_KEYS.restartCrashed, restartKey(data.health))
     return plan
   }
 
