@@ -236,6 +236,22 @@ describe('ensureStream', () => {
     expect(obs.scenes.get(names.streamScene)!.uuid).toBe('other-writer');
   });
 
+  it.each(['html', 'obs'] as const)('survives two concurrent ensures of one stream (%s renderer)', async (renderer) => {
+    const { obs, scenes } = setup(renderer);
+    await Promise.all([scenes.ensureStream(row), scenes.ensureStream(row), scenes.ensureTeam(row)]);
+    expect(obs.inputs.get(names.streamInput)).toMatchObject({ muted: true, settings: { input: relayUdpUrl(42) } });
+    expect(items(obs, names.streamScene)[0]).toEqual([names.streamInput, true]);
+  });
+
+  it('replaces a wrong-kind stream input once when two ensures race', async () => {
+    const { obs, scenes } = setup('html');
+    process.env.STREAM_USE_FFMPEG = 'false';
+    await scenes.ensureStream(row);
+    process.env.STREAM_USE_FFMPEG = 'true';
+    await Promise.all([scenes.ensureStream(row), scenes.ensureStream(row)]);
+    expect(obs.inputs.get(names.streamInput)).toMatchObject({ kind: 'ffmpeg_source', muted: true });
+  });
+
   it('throws when the stream scene cannot be created', async () => {
     const { obs, scenes } = setup('html');
     obs.failOn('CreateScene', (a) => a.sceneName === names.streamScene, 500);

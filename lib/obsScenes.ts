@@ -37,6 +37,7 @@ const NESTED_STREAM_TRANSFORM = {
 };
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const alreadyExists = (e: unknown) => (e as { code?: number }).code === 601;
 
 export function makeObsScenes(call: ObsCall): ObsScenes {
   const port = { call };
@@ -49,7 +50,7 @@ export function makeObsScenes(call: ObsCall): ObsScenes {
       return (await call('CreateScene', { sceneName })).sceneUuid;
     } catch (e) {
       // 601: a concurrent ensure (double submit) created it between our read and create.
-      if ((e as { code?: number }).code !== 601) throw e;
+      if (!alreadyExists(e)) throw e;
       const after = (await call('GetSceneList')).scenes.find((s) => s.sceneName === sceneName);
       if (!after) throw e;
       return after.sceneUuid as string;
@@ -85,7 +86,13 @@ export function makeObsScenes(call: ObsCall): ObsScenes {
         await call('SetInputSettings', { inputName: names.teamText, inputSettings });
       } else {
         const inputKind = await textInputKind(port);
-        await call('CreateInput', { sceneName: names.teamScene, inputName: names.teamText, inputKind, inputSettings });
+        try {
+          await call('CreateInput', { sceneName: names.teamScene, inputName: names.teamText, inputKind, inputSettings });
+        } catch (e) {
+          // 601: a concurrent ensure created it first; update theirs instead.
+          if (!alreadyExists(e)) throw e;
+          await call('SetInputSettings', { inputName: names.teamText, inputSettings });
+        }
       }
     }
     return { teamSceneUuid };
@@ -96,10 +103,23 @@ export function makeObsScenes(call: ObsCall): ObsScenes {
     const { inputs } = await call('GetInputList');
     const current = inputs.find((i) => i.inputName === inputName);
     // OBS can't change an input's kind, so after a STREAM_USE_FFMPEG flip the old input is replaced.
-    if (current && current.inputKind !== inputKind) await call('RemoveInput', { inputName });
+    if (current && current.inputKind !== inputKind) {
+      // 600: a concurrent ensure already removed it.
+      await call('RemoveInput', { inputName }).catch((e) => {
+        if ((e as { code?: number }).code !== 600) throw e;
+      });
+    }
+    let created = false;
     if (!current || current.inputKind !== inputKind) {
-      await createStreamInput(port, { sceneName, inputName, url, useFfmpegSource });
-    } else {
+      try {
+        await createStreamInput(port, { sceneName, inputName, url, useFfmpegSource });
+        created = true;
+      } catch (e) {
+        // 601: a concurrent ensure created it first; fall through and re-apply ours to it.
+        if (!alreadyExists(e)) throw e;
+      }
+    }
+    if (!created) {
       // The input outlives its scene item when a stream scene was removed by hand.
       const existing = await sceneItemId(sceneName, inputName);
       const id = existing ?? (await call('CreateSceneItem', { sceneName, sourceName: inputName })).sceneItemId;
