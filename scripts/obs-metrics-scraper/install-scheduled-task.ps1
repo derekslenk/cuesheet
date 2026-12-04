@@ -47,7 +47,8 @@ if (-not (Test-Path -LiteralPath $ScriptPath)) {
 }
 
 $pwshCmd = Get-Command pwsh -ErrorAction SilentlyContinue
-if ($pwshCmd) {
+# A Store-installed pwsh is a per-user WindowsApps alias that SYSTEM cannot launch (task result 0x80070780).
+if ($pwshCmd -and $pwshCmd.Source -notmatch '\\WindowsApps\\') {
   $pwshExe = $pwshCmd.Source
 } else {
   $pwshExe = (Get-Command powershell.exe).Source
@@ -91,7 +92,7 @@ Register-ScheduledTask `
   -Trigger $trigger `
   -Settings $settings `
   -Principal $principal `
-  -Description 'Stream-a-Thon Phase 3.2 — sample obs64.exe + system memory every 10s, hourly-rotated JSONL.' | Out-Null
+  -Description 'Stream-a-Thon Phase 3.2 - sample obs64.exe + system memory every 10s, hourly-rotated JSONL.' | Out-Null
 
 Start-ScheduledTask -TaskName $TaskName
 

@@ -129,7 +129,7 @@ function Remove-OldLogs {
 # Run cleanup once at startup, then again every hour boundary inside the loop.
 $lastCleanupHour = -1
 
-Write-Host "[obs-metrics] starting — process=$ProcessName interval=${IntervalSeconds}s logDir=$LogDir retain=${RetainHours}h"
+Write-Host "[obs-metrics] starting - process=$ProcessName interval=${IntervalSeconds}s logDir=$LogDir retain=${RetainHours}h"
 
 while ($true) {
   $now = Get-Date
@@ -143,9 +143,10 @@ while ($true) {
   $logPath = Get-HourlyLogPath -Dir $LogDir
 
   try {
-    Add-Content -LiteralPath $logPath -Value $line -Encoding UTF8
+    # ASCII: Windows PowerShell 5.1's UTF8 writes a BOM that breaks the first JSONL line. Records are all ASCII.
+    Add-Content -LiteralPath $logPath -Value $line -Encoding ASCII
   } catch {
-    Write-Warning "[obs-metrics] write failed for $logPath — $($_.Exception.Message)"
+    Write-Warning "[obs-metrics] write failed for $logPath - $($_.Exception.Message)"
   }
 
   if ($now.Hour -ne $lastCleanupHour) {
