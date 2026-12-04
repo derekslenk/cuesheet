@@ -114,7 +114,16 @@ export function makeObsScenes(call: ObsCall): ObsScenes {
       const { inputSettings } = buildStreamInputConfig({ url, useFfmpegSource });
       await call('SetInputSettings', { inputName, inputSettings, overlay: false });
     }
-    if (lockSources) await lock(sceneName, await sceneItemId(sceneName, inputName), inputName);
+    const id = await sceneItemId(sceneName, inputName);
+    // A recreated or re-added item lands on top; the full-canvas video must sit under the label.
+    if (id !== undefined) {
+      try {
+        await call('SetSceneItemIndex', { sceneName, sceneItemId: id, sceneItemIndex: 0 });
+      } catch (e) {
+        console.error('[obsScenes] Failed to move stream input to the bottom:', inputName, message(e));
+      }
+    }
+    if (lockSources) await lock(sceneName, id, inputName);
   }
 
   async function nestInTeamScene(teamScene: string, streamScene: string) {

@@ -101,8 +101,8 @@ describe('ensureStream', () => {
     expect(obs.inputs.get(names.streamInput)).toMatchObject({ kind: 'browser_source', settings: { url: row.url } });
   });
 
-  it('replaces an existing input of the other kind after the ffmpeg toggle flips', async () => {
-    const { obs, scenes } = setup('html');
+  it.each(['html', 'obs'] as const)('replaces an existing input of the other kind after the ffmpeg toggle flips (%s), keeping it under the label', async (renderer) => {
+    const { obs, scenes } = setup(renderer);
     process.env.STREAM_USE_FFMPEG = 'false';
     await scenes.ensureStream(row);
     delete process.env.STREAM_USE_FFMPEG;
@@ -113,6 +113,7 @@ describe('ensureStream', () => {
       kind: 'ffmpeg_source', muted: true, settings: { input: relayUdpUrl(row.id) },
     });
     expect(items(obs, names.streamScene).filter(([n]) => n === names.streamInput)).toHaveLength(1);
+    expect(items(obs, names.streamScene)[0][0]).toBe(names.streamInput);
   });
 
   it('logs a failed label transform and still nests and registers the stream', async () => {
