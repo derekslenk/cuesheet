@@ -13,6 +13,10 @@ const items = (obs: FakeObs, scene: string) => obs.scenes.get(scene)!.items.map(
 const switcherValues = (obs: FakeObs, switcher: string) =>
   (obs.inputs.get(switcher)!.settings.sources as { value: string }[]).map((s) => s.value);
 
+// True when some console.error call mentions `text` in any argument.
+const logged = (text: string) =>
+  (console.error as jest.Mock).mock.calls.some((args) => args.map(String).join(' ').includes(text));
+
 const ENV = ['LABEL_RENDERER', 'STREAM_USE_FFMPEG'] as const;
 const saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
 
@@ -126,8 +130,8 @@ describe('ensureStream', () => {
     obs.failOn('SetInputSettings', (a) => a.inputName === 'ss_left', 207);
 
     await expect(scenes.ensureStream(row)).resolves.toBeDefined();
-    expect(console.error).toHaveBeenCalledWith(expect.stringContaining(`nest "${names.streamScene}"`), expect.anything());
-    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('ss_left'), expect.anything());
+    expect(logged(`team scene: ${names.streamScene}`)).toBe(true);
+    expect(logged('ss_left')).toBe(true);
     expect(switcherValues(obs, 'ss_left')).toEqual([]);
     expect(switcherValues(obs, 'ss_right')).toEqual([names.streamScene]);
   });
@@ -141,7 +145,7 @@ describe('ensureStream', () => {
 
     await scenes.ensureStream(row);
     expect(obs.inputs.get(names.streamInput)!.muted).toBe(true);
-    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('fill'), expect.anything());
+    expect(logged('fill')).toBe(true);
   });
 
   it('mutes a new stream input before anything else can fail, and logs a failed fill', async () => {
@@ -149,7 +153,7 @@ describe('ensureStream', () => {
     obs.failOn('SetSceneItemTransform', (a) => a.sceneName === names.streamScene && a.sceneItemTransform.boundsWidth === 1920, 500);
     await expect(scenes.ensureStream(row)).resolves.toBeDefined();
     expect(obs.inputs.get(names.streamInput)!.muted).toBe(true);
-    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('fill'), expect.anything());
+    expect(logged('fill')).toBe(true);
   });
 
   it('keeps an existing input muted and throws when its settings cannot be re-applied', async () => {

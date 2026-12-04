@@ -71,7 +71,7 @@ export function makeObsScenes(call: ObsCall): ObsScenes {
     try {
       await call('SetSceneItemLocked', { sceneName, sceneItemId: id, sceneItemLocked: true });
     } catch (e) {
-      console.error(`[obsScenes] Failed to lock "${what}":`, message(e));
+      console.error('[obsScenes] Failed to lock:', what, message(e));
     }
   }
 
@@ -103,7 +103,7 @@ export function makeObsScenes(call: ObsCall): ObsScenes {
       try {
         await fillStreamSceneItem(port, { sceneName, sceneItemId: id });
       } catch (e) {
-        console.error(`[obsScenes] Failed to fill scene with "${inputName}":`, message(e));
+        console.error('[obsScenes] Failed to fill scene with stream input:', inputName, message(e));
       }
       // Re-apply settings so a changed URL or playback policy takes effect; a stale URL must not pass silently.
       const { inputSettings } = buildStreamInputConfig({ url, useFfmpegSource });
@@ -120,7 +120,7 @@ export function makeObsScenes(call: ObsCall): ObsScenes {
       // Applied every time so a transform that failed on an earlier call is repaired.
       await call('SetSceneItemTransform', { sceneName: teamScene, sceneItemId: id, sceneItemTransform: NESTED_STREAM_TRANSFORM });
     } catch (e) {
-      console.error(`[obsScenes] Failed to nest "${streamScene}" in "${teamScene}":`, message(e));
+      console.error('[obsScenes] Failed to nest stream scene in team scene:', streamScene, teamScene, message(e));
     }
   }
 
@@ -135,7 +135,7 @@ export function makeObsScenes(call: ObsCall): ObsScenes {
           inputSettings: { ...inputSettings, sources: [...sources, { hidden: false, selected: false, value: streamScene }] },
         });
       } catch (e) {
-        console.error(`[obsScenes] Failed to add "${streamScene}" to ${inputName}:`, message(e));
+        console.error('[obsScenes] Failed to add stream scene to switcher:', streamScene, inputName, message(e));
       }
     }
   }
