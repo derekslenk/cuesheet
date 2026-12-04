@@ -54,7 +54,7 @@ CueSheet is a [Next.js](https://nextjs.org) control surface for marathon-style m
 <p align="center">
   <img src="docs/images/webui-streams.png" alt="Stream management page" width="820">
 </p>
-<p align="center"><em>Stream management: add by Twitch username or URL, grouped by team, with per-stream pipeline start/stop/preview and live status badges.</em></p>
+<p align="center"><em>Stream management: add by Twitch username or URL, grouped by team, with per-stream pipeline start/stop and live status badges.</em></p>
 
 <p align="center">
   <img src="docs/images/supervisor-dashboard.png" alt="Streamlink supervisor dashboard" width="900">

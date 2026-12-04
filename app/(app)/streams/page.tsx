@@ -3,7 +3,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import Dropdown from '@/components/Dropdown';
 import CollapsibleGroup from '@/components/CollapsibleGroup';
-import StreamPreview from '@/components/StreamPreview';
 import { Team } from '@/types';
 import { useToast } from '@/lib/useToast';
 import { ToastContainer } from '@/components/Toast';
@@ -71,16 +70,6 @@ function StreamsByTeam({
   };
   const [expandedGroups, setExpandedGroups] = useState<Set<number>>(new Set());
   const [useCustomExpanded, setUseCustomExpanded] = useState(false);
-  const [previewing, setPreviewing] = useState<Set<number>>(new Set());
-
-  const togglePreview = (streamId: number) => {
-    setPreviewing(prev => {
-      const next = new Set(prev);
-      if (next.has(streamId)) next.delete(streamId);
-      else next.add(streamId);
-      return next;
-    });
-  };
 
   // Group streams by team
   const streamsByTeam = useMemo(() => {
@@ -256,16 +245,6 @@ function StreamsByTeam({
                         </svg>
                         Stop
                       </button>
-                      <button
-                        onClick={() => togglePreview(stream.id)}
-                        className="btn btn-scene-preview text-sm"
-                        aria-pressed={previewing.has(stream.id)}
-                      >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                        </svg>
-                        {previewing.has(stream.id) ? 'Hide' : 'Preview'}
-                      </button>
                       <a
                         href={stream.url}
                         target="_blank"
@@ -289,9 +268,6 @@ function StreamsByTeam({
                     </div>
                   </div>
                 </div>
-                {previewing.has(stream.id) && (
-                  <StreamPreview streamId={stream.id} label={stream.name} />
-                )}
               </div>
               );
             })}

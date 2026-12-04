@@ -28,7 +28,6 @@ export interface APISuccess<T = unknown> {
  *   - app/api/overlay/*        → their own { ok } contract (dedicated OBS
  *                                browser-source consumer)
  *   - app/api/supervisor/*     → a break-glass { reachable | degraded } shape
- *   - app/api/preview/[...slug] → a binary HLS body
  */
 export type APIEnvelope<T = unknown> = APISuccess<T> | APIError;
 

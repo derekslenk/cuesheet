@@ -2,7 +2,7 @@
  * @jest-environment node
  *
  * Tests that PUT /api/streams/[id] persists the player role. getDatabase + the
- * OBS/preview deps (imported by the route for DELETE) are mocked.
+ * OBS deps (imported by the route for DELETE) are mocked.
  */
 import { PUT } from '../streams/[id]/route';
 
@@ -11,7 +11,6 @@ jest.mock('@/lib/obsClient', () => ({
   deleteStreamComponents: jest.fn(),
   clearTextFilesForStream: jest.fn(),
 }));
-jest.mock('@/lib/previewManager', () => ({ stopPreview: jest.fn() }));
 
 function put(id: string, body: unknown) {
   return PUT({ json: async () => body } as never, { params: Promise.resolve({ id }) } as never);

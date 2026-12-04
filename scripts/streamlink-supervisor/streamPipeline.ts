@@ -1,16 +1,6 @@
 import { buildStreamlinkCmd, buildFfmpegRelayCmd } from './commands';
 
 /**
- * Whether to fan the relay out to the preview port (in-browser preview).
- * Opt-in via PREVIEW_RELAY (on/1/true/yes); defaults OFF because the tee
- * was observed to periodically stall the OBS feed. See buildFfmpegRelayCmd.
- */
-function previewTeeEnabled(): boolean {
-  const v = (process.env.PREVIEW_RELAY ?? '').trim().toLowerCase();
-  return v === 'on' || v === '1' || v === 'true' || v === 'yes';
-}
-
-/**
  * Gameday-toggleable streamlink quality. STREAMLINK_QUALITY accepts any
  * streamlink quality spec — a single value ("720p60", "1080p60", "best") or a
  * comma-separated fallback chain ("720p60,720p,best", tried left to right).
@@ -107,7 +97,6 @@ export class StreamPipeline {
     const ff = buildFfmpegRelayCmd({
       port: this.port,
       ffmpegPath: this.ffmpegPath,
-      previewTee: previewTeeEnabled(),
     });
 
     // windowsHide:true stops Windows from popping a console window per child —
