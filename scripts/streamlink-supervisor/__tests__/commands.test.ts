@@ -52,51 +52,13 @@ describe('buildStreamlinkCmd', () => {
 });
 
 describe('buildFfmpegRelayCmd', () => {
-  it('copies streams (no re-encode) and tees to both the OBS and preview UDP ports', () => {
-    const { cmd, args } = buildFfmpegRelayCmd({ port: 9001 });
-
-    expect(cmd).toBe('ffmpeg');
-    expect(args).toEqual(expect.arrayContaining([
-      '-re',
-      '-i', 'pipe:0',
-      '-c', 'copy',
-      // OBS pinned to first video + optional first audio (not the old `-map 0`).
-      '-map', '0:v:0',
-      '-map', '0:a:0?',
-      '-f', 'tee',
-    ]));
-    expect(args).not.toContain('0'); // the bare `-map 0` (all streams) is gone
-    // Single tee target string: OBS leg direct mpegts | preview leg in a fifo.
-    const teeTarget = args[args.length - 1];
-    expect(teeTarget).toBe(
-      '[f=mpegts]udp://127.0.0.1:9001?pkt_size=1316|' +
-      '[f=fifo:fifo_format=mpegts:drop_pkts_on_overflow=1:attempt_recovery=1:' +
-      'recover_any_error=1:recovery_wait_time=1]udp://127.0.0.1:12001?pkt_size=1316'
-    );
-  });
-
-  it('emits a single-output OBS-only relay (no tee) when previewTee is false', () => {
-    const { cmd, args, obsInputUrl, previewPort } = buildFfmpegRelayCmd({ port: 9001, previewTee: false });
+  it('emits a single-output OBS-only relay that copies streams without re-encoding', () => {
+    const { cmd, args, obsInputUrl } = buildFfmpegRelayCmd({ port: 9001 });
 
     expect(cmd).toBe('ffmpeg');
     expect(args).toEqual(['-re', '-i', 'pipe:0', '-c', 'copy', '-f', 'mpegts', 'udp://127.0.0.1:9001?pkt_size=1316']);
     expect(args).not.toContain('tee');       // nothing shares ffmpeg's write loop
-    expect(args.join(' ')).not.toContain('12001'); // preview port never targeted
-    // obsInputUrl / previewPort stay identical to tee mode so callers don't care.
     expect(obsInputUrl).toBe('udp://127.0.0.1:9001');
-    expect(previewPort).toBe(12001);
-  });
-
-  it('keeps the OBS leg direct and isolates only the preview leg in a fifo', () => {
-    const teeTarget = buildFfmpegRelayCmd({ port: 9001 }).args.at(-1)!;
-    const [obsBranch, previewBranch] = teeTarget.split('|');
-    // OBS leg: plain mpegts, never wrapped in a fifo (no buffering / drop risk).
-    expect(obsBranch).toContain('[f=mpegts]');
-    expect(obsBranch).not.toContain('fifo');
-    // Preview leg: fifo muxer (own thread, drops on overflow) so it can never
-    // backpressure the OBS leg.
-    expect(previewBranch).toContain('f=fifo');
-    expect(previewBranch).toContain('drop_pkts_on_overflow=1');
   });
 
   it('honors a custom ffmpeg binary path', () => {
@@ -111,8 +73,7 @@ describe('buildFfmpegRelayCmd', () => {
   });
 
   it('emits a stable URL string callers can pass straight to OBS ffmpeg_source.input', () => {
-    const { obsInputUrl, previewPort } = buildFfmpegRelayCmd({ port: 9042 });
+    const { obsInputUrl } = buildFfmpegRelayCmd({ port: 9042 });
     expect(obsInputUrl).toBe('udp://127.0.0.1:9042');
-    expect(previewPort).toBe(12042);
   });
 });

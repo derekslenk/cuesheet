@@ -38,7 +38,7 @@ npm run loadtest -- teardown    # stop + delete all LOADTEST streams and the tea
    feeds appear and switching shows the right number. `Ctrl+C`, then `teardown`.
 2. Once happy, `seed 40` → `prep 40` → `start`, and watch host CPU / OBS dropped+skipped
    frames / memory in the monitor while you switch (or run `cycle`). Tune
-   `PREVIEW_MAX_CONCURRENT` and any caps from what you observe.
+   any caps from what you observe.
 
 ## Env overrides
 `LOADTEST_WEBUI` (default `http://127.0.0.1:3000`), `FFMPEG_PATH`, `LOADTEST_FONT`

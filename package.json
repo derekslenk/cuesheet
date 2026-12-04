@@ -58,7 +58,6 @@
     "@napi-rs/canvas": "^1.2.1",
     "@tailwindcss/postcss": "^4.3.5",
     "commander": "^15.1.0",
-    "hls.js": "^1.7.4",
     "next": "^16.2.9",
     "obs-websocket-js": "^5.0.8",
     "react": "^19.3.1",
