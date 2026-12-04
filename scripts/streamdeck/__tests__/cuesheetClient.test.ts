@@ -31,6 +31,22 @@ describe('cuesheetClient reads', () => {
   })
 })
 
+describe('cuesheetClient restartStream', () => {
+  const client = (status: number, body: unknown) =>
+    createClient({ baseUrl: 'http://x', fetchImpl: (async () => res(status, body)) as unknown as typeof fetch })
+
+  it('is true only when the route reports restarted:true', async () => {
+    expect(await client(200, { success: true, id: '7', action: 'restart', restarted: true }).restartStream(7)).toBe(true)
+  })
+  it('is false on a 200 with restarted:false (supervisor unreachable or stream not supervised)', async () => {
+    expect(await client(200, { success: true, id: '7', action: 'restart', restarted: false }).restartStream(7)).toBe(false)
+  })
+  it('is false on 404 and on a body without restarted', async () => {
+    expect(await client(404, { error: 'Stream not found' }).restartStream(7)).toBe(false)
+    expect(await client(200, null).restartStream(7)).toBe(false)
+  })
+})
+
 describe('cuesheetClient writes', () => {
   it('setActive posts {screen,id} and maps 2xx to ok', async () => {
     const calls: Array<{ url: string; init: RequestInit }> = []

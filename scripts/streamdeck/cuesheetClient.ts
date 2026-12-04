@@ -152,7 +152,9 @@ export function createClient(deps: ClientDeps): CuesheetClient {
 
     async restartStream(id) {
       const r = await req(`/api/supervisor/streams/${id}/restart`, { method: 'POST' })
-      return !!r && ok2xx(r.status)
+      // The route answers 200 with restarted:false when the supervisor is unreachable
+      // or the stream is no longer supervised; only restarted:true is a restart.
+      return !!r && ok2xx(r.status) && isObj(r.body) && r.body.restarted === true
     },
   }
 }
