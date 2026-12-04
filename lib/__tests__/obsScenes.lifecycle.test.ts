@@ -243,6 +243,19 @@ describe('ensureStream', () => {
     expect(items(obs, names.streamScene)[0]).toEqual([names.streamInput, true]);
   });
 
+  it.each(['html', 'obs'] as const)('leaves one item per source when two ensures repair a hand-cleared scene (%s renderer)', async (renderer) => {
+    const { obs, scenes } = setup(renderer);
+    await scenes.ensureStream(row);
+    const before = items(obs, names.streamScene);
+    // Clear the stream scene and its nesting by hand; the inputs survive.
+    obs.scenes.get(names.streamScene)!.items = [];
+    obs.scenes.get('Red Team')!.items = obs.scenes.get('Red Team')!.items.filter((i) => i.sourceName !== names.streamScene);
+
+    await Promise.all([scenes.ensureStream(row), scenes.ensureStream(row)]);
+    expect(items(obs, names.streamScene)).toEqual(before);
+    expect(items(obs, 'Red Team').filter(([s]) => s === names.streamScene)).toHaveLength(1);
+  });
+
   it('replaces a wrong-kind stream input once when two ensures race', async () => {
     const { obs, scenes } = setup('html');
     process.env.STREAM_USE_FFMPEG = 'false';

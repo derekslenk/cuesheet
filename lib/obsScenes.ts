@@ -14,7 +14,7 @@ import { SOURCE_SWITCHER_NAMES } from './constants';
 import { relayUdpUrl } from './relayPort';
 import { buildTeamTextSettings } from './labelLayout';
 import { createStreamInput, fillStreamSceneItem, buildStreamInputConfig } from './streamInputConfig';
-import { labelRenderer, textInputKind, ensureNativeLabel, createStreamLabelBrowserSource } from './streamLabel';
+import { labelRenderer, textInputKind, ensureSceneItem, ensureNativeLabel, createStreamLabelBrowserSource } from './streamLabel';
 
 export * from './obsNames';
 
@@ -121,8 +121,7 @@ export function makeObsScenes(call: ObsCall): ObsScenes {
     }
     if (!created) {
       // The input outlives its scene item when a stream scene was removed by hand.
-      const existing = await sceneItemId(sceneName, inputName);
-      const id = existing ?? (await call('CreateSceneItem', { sceneName, sourceName: inputName })).sceneItemId;
+      const id = await ensureSceneItem(port, sceneName, inputName);
       // Mute first and let it throw: an unmuted ffmpeg_source is silent locally but still broadcasts its audio.
       await call('SetInputMute', { inputName, inputMuted: true });
       try {
@@ -148,9 +147,7 @@ export function makeObsScenes(call: ObsCall): ObsScenes {
 
   async function nestInTeamScene(teamScene: string, streamScene: string) {
     try {
-      const id =
-        (await sceneItemId(teamScene, streamScene)) ??
-        (await call('CreateSceneItem', { sceneName: teamScene, sourceName: streamScene, sceneItemEnabled: true })).sceneItemId;
+      const id = await ensureSceneItem(port, teamScene, streamScene);
       // Applied every time so a transform that failed on an earlier call is repaired.
       await call('SetSceneItemTransform', { sceneName: teamScene, sceneItemId: id, sceneItemTransform: NESTED_STREAM_TRANSFORM });
     } catch (e) {
