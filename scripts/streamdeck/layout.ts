@@ -48,19 +48,18 @@ export const HOME_SLOT_KEYS: Record<Slot, number> = {
 /**
  * Home (Level 0): scene keys. In Studio Mode each one only sets Preview, so GO LIVE
  * stays the one key that changes what viewers see. Layout scenes sit at the right
- * edge of each group's row; show scenes fill the middle block (cols 2-4).
- *   Row0: . . STARTING BRB ENDING . . 1-SCR
- *   Row1: . . DONOR . . . . 2-SCR
+ * edge of each group's row; show scenes fill the middle block (cols 3-5).
+ *   Row0: . . . STARTING BRB ENDING . 1-SCR
+ *   Row1: . . . . . . . 2-SCR
  *   Row2: . . . . . . . 4-SCR
  */
 export const HOME_SCENE_KEYS: Record<SceneName, { key: number; label: string }> = {
   '1-Screen': { key: 7, label: '1 SCR' },
   '2-Screen': { key: 15, label: '2 SCR' },
   '4-Screen': { key: 23, label: '4 SCR' },
-  Starting: { key: 2, label: 'STARTING' },
-  BRB: { key: 3, label: 'BRB' },
-  Ending: { key: 4, label: 'ENDING' },
-  Donor: { key: 10, label: 'DONOR' },
+  Starting: { key: 3, label: 'STARTING' },
+  BRB: { key: 4, label: 'BRB' },
+  Ending: { key: 5, label: 'ENDING' },
 }
 
 /** Home (Level 0): global action keys, bottom-right. */
