@@ -126,7 +126,8 @@ describe('ensureStream', () => {
     obs.failOn('SetInputSettings', (a) => a.inputName === 'ss_left', 207);
 
     await expect(scenes.ensureStream(row)).resolves.toBeDefined();
-    expect(items(obs, 'Red Team')).toEqual([]);
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining(`nest "${names.streamScene}"`), expect.anything());
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('ss_left'), expect.anything());
     expect(switcherValues(obs, 'ss_left')).toEqual([]);
     expect(switcherValues(obs, 'ss_right')).toEqual([names.streamScene]);
   });
@@ -140,6 +141,50 @@ describe('ensureStream', () => {
 
     await scenes.ensureStream(row);
     expect(obs.inputs.get(names.streamInput)!.muted).toBe(true);
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('fill'), expect.anything());
+  });
+
+  it('mutes a new stream input before anything else can fail, and logs a failed fill', async () => {
+    const { obs, scenes } = setup('html');
+    obs.failOn('SetSceneItemTransform', (a) => a.sceneName === names.streamScene && a.sceneItemTransform.boundsWidth === 1920, 500);
+    await expect(scenes.ensureStream(row)).resolves.toBeDefined();
+    expect(obs.inputs.get(names.streamInput)!.muted).toBe(true);
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('fill'), expect.anything());
+  });
+
+  it('keeps an existing input muted and throws when its settings cannot be re-applied', async () => {
+    const { obs, scenes } = setup('html');
+    await scenes.ensureStream(row);
+    obs.inputs.get(names.streamInput)!.muted = false;
+    obs.failOn('SetInputSettings', (a) => a.inputName === names.streamInput, 500);
+
+    await expect(scenes.ensureStream(row)).rejects.toMatchObject({ code: 500 });
+    expect(obs.inputs.get(names.streamInput)!.muted).toBe(true);
+  });
+
+  it('appends a second stream of the same team to every switcher and the team scene', async () => {
+    const { obs, scenes } = setup('html');
+    const bob = { ...row, id: 43, name: 'Bob' };
+    await scenes.ensureStream(row);
+    await scenes.ensureStream(bob);
+
+    const both = [names.streamScene, obsNames(bob).streamScene];
+    expect([...obs.scenes.keys()].filter((s) => s === 'Red Team')).toHaveLength(1);
+    expect(items(obs, 'Red Team').map(([source]) => source)).toEqual(both);
+    for (const ss of SOURCE_SWITCHER_NAMES) expect(switcherValues(obs, ss)).toEqual(both);
+  });
+
+  it('nests the stream scene at 1600x900 and repairs a transform that failed earlier', async () => {
+    const { obs, scenes } = setup('html');
+    obs.failOn('SetSceneItemTransform', (a) => a.sceneName === 'Red Team' && obs.log.filter((l) => l.request === 'SetSceneItemTransform' && l.args.sceneName === 'Red Team').length === 1, 500);
+    await scenes.ensureStream(row);
+    expect(obs.scenes.get('Red Team')!.items[0].transform).toEqual({});
+
+    await scenes.ensureStream(row);
+    expect(obs.scenes.get('Red Team')!.items).toHaveLength(1);
+    expect(obs.scenes.get('Red Team')!.items[0].transform).toMatchObject({
+      boundsType: 'OBS_BOUNDS_SCALE_INNER', boundsWidth: 1600, boundsHeight: 900,
+    });
   });
 
   it('gives a surviving input exactly one locked item when its stream scene was removed by hand', async () => {

@@ -1,8 +1,9 @@
 /**
  * The OBS scene lifecycle for streams and teams (server only).
  *
- * Given a team or stream row, makes OBS hold exactly the scenes, inputs and
- * switcher entries that row implies. Every name comes from the obsNames leaf;
+ * Given a team or stream row, makes sure OBS holds the scenes, inputs and
+ * switcher entries that row implies. Every scene and input name it creates
+ * comes from the obsNames leaf;
  * OBS is reached only through the injected call port, so the whole behaviour
  * is testable against lib/testing/fakeObs. Never import this from a client
  * component: the page reaches naming through lib/streamGroupName.
@@ -97,29 +98,26 @@ export function makeObsScenes(call: ObsCall): ObsScenes {
       // The input outlives its scene item when a stream scene was removed by hand.
       const existing = await sceneItemId(sceneName, inputName);
       const id = existing ?? (await call('CreateSceneItem', { sceneName, sourceName: inputName })).sceneItemId;
+      // Mute first and let it throw: an unmuted ffmpeg_source is silent locally but still broadcasts its audio.
+      await call('SetInputMute', { inputName, inputMuted: true });
       try {
         await fillStreamSceneItem(port, { sceneName, sceneItemId: id });
       } catch (e) {
         console.error(`[obsScenes] Failed to fill scene with "${inputName}":`, message(e));
       }
-      // Separate from the fill so a transform failure never leaves the input unmuted.
-      try {
-        // Re-apply settings so a changed URL or playback policy takes effect.
-        const { inputSettings } = buildStreamInputConfig({ url, useFfmpegSource });
-        await call('SetInputSettings', { inputName, inputSettings, overlay: false });
-        // An unmuted ffmpeg_source is silent locally but still broadcasts its audio.
-        await call('SetInputMute', { inputName, inputMuted: true });
-      } catch (e) {
-        console.error(`[obsScenes] Failed to update existing stream input "${inputName}":`, message(e));
-      }
+      // Re-apply settings so a changed URL or playback policy takes effect; a stale URL must not pass silently.
+      const { inputSettings } = buildStreamInputConfig({ url, useFfmpegSource });
+      await call('SetInputSettings', { inputName, inputSettings, overlay: false });
     }
     if (lockSources) await lock(sceneName, await sceneItemId(sceneName, inputName), inputName);
   }
 
   async function nestInTeamScene(teamScene: string, streamScene: string) {
     try {
-      if ((await sceneItemId(teamScene, streamScene)) !== undefined) return;
-      const { sceneItemId: id } = await call('CreateSceneItem', { sceneName: teamScene, sourceName: streamScene, sceneItemEnabled: true });
+      const id =
+        (await sceneItemId(teamScene, streamScene)) ??
+        (await call('CreateSceneItem', { sceneName: teamScene, sourceName: streamScene, sceneItemEnabled: true })).sceneItemId;
+      // Applied every time so a transform that failed on an earlier call is repaired.
       await call('SetSceneItemTransform', { sceneName: teamScene, sceneItemId: id, sceneItemTransform: NESTED_STREAM_TRANSFORM });
     } catch (e) {
       console.error(`[obsScenes] Failed to nest "${streamScene}" in "${teamScene}":`, message(e));
