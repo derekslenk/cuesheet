@@ -101,6 +101,29 @@ describe('ensureStream', () => {
     expect(obs.inputs.get(names.streamInput)).toMatchObject({ kind: 'browser_source', settings: { url: row.url } });
   });
 
+  it('replaces an existing input of the other kind after the ffmpeg toggle flips', async () => {
+    const { obs, scenes } = setup('html');
+    process.env.STREAM_USE_FFMPEG = 'false';
+    await scenes.ensureStream(row);
+    delete process.env.STREAM_USE_FFMPEG;
+
+    await scenes.ensureStream(row);
+
+    expect(obs.inputs.get(names.streamInput)).toMatchObject({
+      kind: 'ffmpeg_source', muted: true, settings: { input: relayUdpUrl(row.id) },
+    });
+    expect(items(obs, names.streamScene).filter(([n]) => n === names.streamInput)).toHaveLength(1);
+  });
+
+  it('logs a failed label transform and still nests and registers the stream', async () => {
+    const { obs, scenes } = setup('html');
+    obs.failOn('SetSceneItemTransform', (a) => a.sceneName === names.streamScene && a.sceneItemTransform.boundsType === undefined, 500);
+
+    await expect(scenes.ensureStream(row)).resolves.toBeDefined();
+    expect(logged('position label')).toBe(true);
+    expect(switcherValues(obs, 'ss_large')).toEqual([names.streamScene]);
+  });
+
   it.each(['html', 'obs'] as const)('is idempotent under the %s renderer: a second call adds nothing', async (renderer) => {
     const { obs, scenes } = setup(renderer);
     await scenes.ensureStream(row);

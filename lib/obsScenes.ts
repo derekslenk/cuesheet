@@ -92,7 +92,12 @@ export function makeObsScenes(call: ObsCall): ObsScenes {
   }
 
   async function ensureStreamInput(sceneName: string, inputName: string, url: string, useFfmpegSource: boolean, lockSources: boolean) {
-    if (!(await hasInput(inputName))) {
+    const { inputKind } = buildStreamInputConfig({ url, useFfmpegSource });
+    const { inputs } = await call('GetInputList');
+    const current = inputs.find((i) => i.inputName === inputName);
+    // OBS can't change an input's kind, so after a STREAM_USE_FFMPEG flip the old input is replaced.
+    if (current && current.inputKind !== inputKind) await call('RemoveInput', { inputName });
+    if (!current || current.inputKind !== inputKind) {
       await createStreamInput(port, { sceneName, inputName, url, useFfmpegSource });
     } else {
       // The input outlives its scene item when a stream scene was removed by hand.
