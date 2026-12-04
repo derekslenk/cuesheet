@@ -165,6 +165,12 @@ export function fakeObs(seed: FakeObsSeed = {}): FakeObs {
     SetSceneItemLocked: (a) => {
       item(a).locked = a.sceneItemLocked;
     },
+    SetSceneItemIndex: (a) => {
+      const s = scene(a);
+      const it = item(a);
+      s.items = s.items.filter((i) => i !== it);
+      s.items.splice(a.sceneItemIndex, 0, it);
+    },
     SetSceneItemTransform: (a) => {
       const it = item(a);
       it.transform = { ...it.transform, ...a.sceneItemTransform };
