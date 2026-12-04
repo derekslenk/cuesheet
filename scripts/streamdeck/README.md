@@ -38,15 +38,15 @@ The deck is **opt-in**: it is deliberately *not* part of `--which both`, so plai
 
   ```
         c0     c1     c2        c3         c4      c5       c6        c7
-  r0  LARGE    ·    STARTING  BRB        ENDING    ·        ·        1 SCR
-  r1  LEFT   RIGHT  DONOR       ·          ·       ·        ·        2 SCR
+  r0  LARGE    ·      ·         STARTING   BRB     ENDING   ·        1 SCR
+  r1  LEFT   RIGHT    ·         ·          ·       ·        ·        2 SCR
   r2  TOP L  TOP R    ·         ·          ·       ·        ·        4 SCR
   r3  BOT L  BOT R    ·         ·          ·     RESTART  REFRESH   GO LIVE
   ```
 
   - **Slots** (cols 0–1) show their current streamer, laid out like the webui. A
     **red outline** means that slot's stream is not `running` on the supervisor.
-  - **Scene keys** (layout scenes in col 7, show scenes in cols 2–4) set **Preview** in
+  - **Scene keys** (layout scenes in col 7, show scenes in cols 3–5) set **Preview** in
     Studio Mode, so `GO LIVE` stays the only key that changes what viewers see. Tally:
     **red** = on Program, **green** = in Preview. `GO LIVE` shows the Preview scene
     name when it differs from Program.
