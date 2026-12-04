@@ -92,6 +92,6 @@ cuesheet host firewalled to loopback (or set `API_KEY` on the server) for the ev
 
 `npm test` runs the deck suite — pure logic, layout/pagination, the HTTP client,
 rendering, and the controller driven through a **fake device** (no hardware needed).
-Physical key-press input and on-device rendering are wired and unit-tested against the
-fake, but **not yet confirmed on real hardware**: plug the deck in, run `npm run deck`,
-and tap a slot to confirm the end-to-end path before relying on it live.
+Physical key-press input and on-device rendering were confirmed on a real Stream Deck XL
+(USB PID `0x008F`) on 2026-12-04, against the live webui. Before an event, still plug the
+deck in, run `npm run deck`, and tap a slot to confirm the end-to-end path on that host.
