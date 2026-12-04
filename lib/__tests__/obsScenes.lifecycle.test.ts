@@ -265,6 +265,17 @@ describe('ensureStream', () => {
     expect(obs.inputs.get(names.streamInput)).toMatchObject({ kind: 'ffmpeg_source', muted: true });
   });
 
+  it('restores native label stacking when a plate item is re-added over the text', async () => {
+    const { obs, scenes } = setup('obs');
+    await scenes.ensureStream(row);
+    const before = items(obs, names.streamScene);
+    const scene = obs.scenes.get(names.streamScene)!;
+    scene.items = scene.items.filter((i) => i.sourceName !== names.labelInputs.teamBg);
+
+    await scenes.ensureStream(row);
+    expect(items(obs, names.streamScene)).toEqual(before);
+  });
+
   it('keeps a replacement input a concurrent ensure made during a kind flip', async () => {
     const { obs, scenes } = setup('html');
     process.env.STREAM_USE_FFMPEG = 'false';
