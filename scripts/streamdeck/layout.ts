@@ -5,6 +5,7 @@
 //   Row2: 16 17 18 19 20 21 22 23
 //   Row3: 24 25 26 27 28 29 30 31
 import type { Slot } from './types.js'
+import type { SceneName } from './cuesheetClient.js'
 
 export const COLS = 8
 export const ROWS = 4
@@ -45,16 +46,28 @@ export const HOME_SLOT_KEYS: Record<Slot, number> = {
 }
 
 /**
- * Home (Level 0): global action keys. Scene-layout keys sit at the right edge of
- * each group's row (like the webui's per-section scene buttons); the OBS
- * transition + a deck refresh go bottom-right.
+ * Home (Level 0): scene keys. In Studio Mode each one only sets Preview, so GO LIVE
+ * stays the one key that changes what viewers see. Layout scenes sit at the right
+ * edge of each group's row; show scenes fill the middle block (cols 2-4).
+ *   Row0: . . STARTING BRB ENDING . . 1-SCR
+ *   Row1: . . DONOR . . . . 2-SCR
+ *   Row2: . . . . . . . 4-SCR
  */
+export const HOME_SCENE_KEYS: Record<SceneName, { key: number; label: string }> = {
+  '1-Screen': { key: 7, label: '1 SCR' },
+  '2-Screen': { key: 15, label: '2 SCR' },
+  '4-Screen': { key: 23, label: '4 SCR' },
+  Starting: { key: 2, label: 'STARTING' },
+  BRB: { key: 3, label: 'BRB' },
+  Ending: { key: 4, label: 'ENDING' },
+  Donor: { key: 10, label: 'DONOR' },
+}
+
+/** Home (Level 0): global action keys, bottom-right. */
 export const HOME_ACTION_KEYS = {
-  scene1: 7, // right of the `large` row
-  scene2: 15, // right of the left|right row
-  scene4: 23, // right of the corner block
-  goLive: 31, // OBS Studio-Mode transition (preview -> program); = webui "Go Live"
+  restartCrashed: 29, // restart every escalated stream on the supervisor
   refresh: 30, // re-fetch roster + active and repaint the deck
+  goLive: 31, // OBS Studio-Mode transition (preview -> program); = webui "Go Live"
 } as const
 
 /** Number of pages needed to show `itemCount` items (always >= 1). */

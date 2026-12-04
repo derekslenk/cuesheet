@@ -16,6 +16,8 @@ export interface KeySpec {
   accent?: RGB
   /** Render dimmed (e.g. a disabled nav key). */
   dim?: boolean
+  /** Optional full-key outline (e.g. red when the slot's stream is down). */
+  border?: RGB
 }
 
 type Ctx = ReturnType<ReturnType<typeof createCanvas>['getContext']>
@@ -95,6 +97,12 @@ export function renderKey(spec: KeySpec): Uint8Array {
       ctx.fillText(ln, cx, y)
       y += lineH
     }
+  }
+
+  if (spec.border) {
+    ctx.strokeStyle = cssRgb(spec.border)
+    ctx.lineWidth = 8
+    ctx.strokeRect(4, 4, size - 8, size - 8)
   }
 
   if (spec.dim) {

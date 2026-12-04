@@ -3,7 +3,7 @@
 // setActive with optimistic update + poll reconciliation. Talks only to the
 // DeckDevice interface and the CuesheetClient, so tests drive it with fakes.
 import type { DeckDevice } from './deckDevice.js'
-import type { CuesheetClient, ActiveMap } from './cuesheetClient.js'
+import type { CuesheetClient, ActiveMap, SceneName, SceneState } from './cuesheetClient.js'
 import type { DeckConfig } from './config.js'
 import type { Slot, Stream, Team } from './types.js'
 import {
@@ -16,8 +16,8 @@ import {
   prevPage,
   type DeckState,
 } from './stateMachine.js'
-import { HOME_SLOT_KEYS, HOME_ACTION_KEYS, NAV, positionForItemKey, pageItems } from './layout.js'
-import { planKeys, streamsForTeam, type PlanData } from './plan.js'
+import { HOME_SLOT_KEYS, HOME_SCENE_KEYS, HOME_ACTION_KEYS, NAV, positionForItemKey, pageItems } from './layout.js'
+import { planKeys, streamsForTeam, escalatedStreamIds, type PlanData } from './plan.js'
 import { renderKey } from './render.js'
 import { buildReverseIndex } from './reverseLookup.js'
 import { COLORS } from './colors.js'
@@ -25,6 +25,9 @@ import { buildStreamGroupName } from '../../lib/streamGroupName.js'
 
 const SLOT_BY_HOME_KEY = new Map<number, Slot>(
   (Object.keys(HOME_SLOT_KEYS) as Slot[]).map((s) => [HOME_SLOT_KEYS[s], s]),
+)
+const SCENE_BY_HOME_KEY = new Map<number, SceneName>(
+  (Object.keys(HOME_SCENE_KEYS) as SceneName[]).map((s) => [HOME_SCENE_KEYS[s].key, s]),
 )
 
 export interface ControllerDeps {
@@ -47,6 +50,8 @@ export class DeckController {
   private streams: Stream[] = []
   private active: ActiveMap = {}
   private reverseIndex = new Map<string, number>()
+  private health: Map<string, string> | null = null
+  private scenes: SceneState | null = null
   private readonly pending = new Map<Slot, { expectedId: number; deadline: number }>()
   private readonly painted = new Map<number, string>()
   private pollTimer?: ReturnType<typeof setInterval>
@@ -73,6 +78,7 @@ export class DeckController {
     await this.device.setBrightness(this.config.brightness)
     await this.refreshRoster()
     await this.refreshActive()
+    await this.refreshStatus()
     this.device.onDown((index) => void this.onKeyDown(index))
     this.device.onError((err) =>
       this.log(`[deck] device error: ${err instanceof Error ? err.message : String(err)}`),
@@ -108,9 +114,18 @@ export class DeckController {
     if (server) this.active = this.reconcile(server)
   }
 
+  /** OBS Program/Preview and supervisor health; both only drive Home keys. */
+  async refreshStatus(): Promise<void> {
+    const [scenes, health] = await Promise.all([this.client.getScenes(), this.client.getStreamHealth()])
+    this.scenes = scenes
+    this.health = health ? new Map(health.map((h) => [h.streamId, h.status])) : null
+  }
+
   private async tickActive(): Promise<void> {
     await this.refreshActive()
-    if (this.state.level === 'home') await this.paint()
+    if (this.state.level !== 'home') return
+    await this.refreshStatus()
+    await this.paint()
   }
 
   /** Merge server active with still-pending optimistic intents. */
@@ -130,7 +145,14 @@ export class DeckController {
   }
 
   private planData(): PlanData {
-    return { teams: this.teams, streams: this.streams, active: this.active, reverseIndex: this.reverseIndex }
+    return {
+      teams: this.teams,
+      streams: this.streams,
+      active: this.active,
+      reverseIndex: this.reverseIndex,
+      health: this.health,
+      scenes: this.scenes,
+    }
   }
 
   private itemCount(): number {
@@ -174,27 +196,42 @@ export class DeckController {
       await this.repaint()
       return
     }
+    const scene = SCENE_BY_HOME_KEY.get(index)
+    if (scene) {
+      await this.client.setScene(scene)
+      await this.refreshStatus() // show the new tally now, not on the next poll
+      await this.paint()
+      return
+    }
     switch (index) {
-      case HOME_ACTION_KEYS.scene1:
-        await this.client.setScene('1-Screen')
-        return
-      case HOME_ACTION_KEYS.scene2:
-        await this.client.setScene('2-Screen')
-        return
-      case HOME_ACTION_KEYS.scene4:
-        await this.client.setScene('4-Screen')
-        return
       case HOME_ACTION_KEYS.goLive:
         await this.client.triggerTransition()
+        await this.refreshStatus()
+        await this.paint()
+        return
+      case HOME_ACTION_KEYS.restartCrashed:
+        await this.restartCrashed()
         return
       case HOME_ACTION_KEYS.refresh:
         await this.refreshRoster()
         await this.refreshActive()
+        await this.refreshStatus()
         await this.repaint()
         return
       default:
         return
     }
+  }
+
+  /** Restart every escalated stream through the webui's per-stream restart route. */
+  private async restartCrashed(): Promise<void> {
+    const ids = escalatedStreamIds(this.health)
+    const targets = this.streams.filter((s) => ids.includes(s.obs_source_name))
+    const results = await Promise.all(targets.map((s) => this.client.restartStream(s.id)))
+    const failed = results.filter((ok) => !ok).length
+    this.log(`[deck] restart crashed: ${targets.length - failed}/${targets.length} restarted`)
+    await this.refreshStatus()
+    await this.paint()
   }
 
   private async onListKey(index: number): Promise<void> {

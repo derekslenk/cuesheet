@@ -2,7 +2,7 @@ import { DeckController } from '../deckController.js'
 import type { DeckDevice } from '../deckDevice.js'
 import type { CuesheetClient, ActiveMap } from '../cuesheetClient.js'
 import { loadConfig } from '../config.js'
-import { HOME_SLOT_KEYS, HOME_ACTION_KEYS, NAV, ITEM_KEYS } from '../layout.js'
+import { HOME_SLOT_KEYS, HOME_SCENE_KEYS, HOME_ACTION_KEYS, NAV, ITEM_KEYS } from '../layout.js'
 import type { Stream, Team } from '../types.js'
 
 const teams: Team[] = [
@@ -52,6 +52,9 @@ function fakeClient(over: Partial<CuesheetClient> = {}): CuesheetClient {
     setActive: jest.fn(async () => ({ ok: true, status: 200 })),
     setScene: jest.fn(async () => true),
     triggerTransition: jest.fn(async () => true),
+    getScenes: jest.fn(async () => null),
+    getStreamHealth: jest.fn(async () => null),
+    restartStream: jest.fn(async () => true),
     ...over,
   }
 }
@@ -122,10 +125,45 @@ describe('DeckController drill-down', () => {
     const client = fakeClient()
     const controller = new DeckController({ device, client, config: cfg })
     await controller.init()
-    await controller.onKeyDown(HOME_ACTION_KEYS.scene2)
+    await controller.onKeyDown(HOME_SCENE_KEYS['2-Screen'].key)
     expect(client.setScene).toHaveBeenCalledWith('2-Screen')
+    await controller.onKeyDown(HOME_SCENE_KEYS.Ending.key)
+    expect(client.setScene).toHaveBeenCalledWith('Ending')
     await controller.onKeyDown(HOME_ACTION_KEYS.goLive)
     expect(client.triggerTransition).toHaveBeenCalled()
+  })
+
+  it('refetches scenes after a scene key so the tally updates without waiting for a poll', async () => {
+    const client = fakeClient()
+    const controller = new DeckController({ device: new FakeDevice(), client, config: cfg })
+    await controller.init()
+    const before = (client.getScenes as jest.Mock).mock.calls.length
+    await controller.onKeyDown(HOME_SCENE_KEYS.BRB.key)
+    expect((client.getScenes as jest.Mock).mock.calls.length).toBe(before + 1)
+  })
+
+  it('RESTART restarts only escalated streams, by numeric id', async () => {
+    const supervised = streams.map((s) => ({ ...s, obs_source_name: `src_${s.id}` }))
+    const client = fakeClient({
+      getStreams: async () => supervised,
+      getStreamHealth: jest.fn(async () => [
+        { streamId: 'src_10', status: 'escalated' },
+        { streamId: 'src_11', status: 'running' },
+        { streamId: 'src_12', status: 'escalated' },
+      ]),
+    })
+    const controller = new DeckController({ device: new FakeDevice(), client, config: cfg })
+    await controller.init()
+    await controller.onKeyDown(HOME_ACTION_KEYS.restartCrashed)
+    expect((client.restartStream as jest.Mock).mock.calls.map((c) => c[0]).sort()).toEqual([10, 12])
+  })
+
+  it('RESTART does nothing when the supervisor is unreachable', async () => {
+    const client = fakeClient() // getStreamHealth -> null
+    const controller = new DeckController({ device: new FakeDevice(), client, config: cfg })
+    await controller.init()
+    await controller.onKeyDown(HOME_ACTION_KEYS.restartCrashed)
+    expect(client.restartStream).not.toHaveBeenCalled()
   })
 
   it('paginates teams with NEXT/PREV', async () => {
