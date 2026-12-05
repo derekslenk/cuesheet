@@ -12,6 +12,7 @@ import {
   selectTeam,
   selectStreamer,
   back,
+  openSources,
   nextPage,
   prevPage,
   type DeckState,
@@ -123,7 +124,7 @@ export class DeckController {
 
   private async tickActive(): Promise<void> {
     await this.refreshActive()
-    if (this.state.level !== 'home') return
+    if (this.state.level !== 'home' && this.state.level !== 'sources') return
     await this.refreshStatus()
     await this.paint()
   }
@@ -156,6 +157,7 @@ export class DeckController {
   }
 
   private itemCount(): number {
+    if (this.state.level === 'sources') return this.streams.length
     return this.state.level === 'teams'
       ? this.teams.length
       : streamsForTeam(this.streams, this.state.teamId ?? -1).length
@@ -212,6 +214,10 @@ export class DeckController {
       case HOME_ACTION_KEYS.restartCrashed:
         await this.restartCrashed()
         return
+      case HOME_ACTION_KEYS.sources:
+        this.state = openSources(this.state).state
+        await this.repaint()
+        return
       case HOME_ACTION_KEYS.refresh:
         await this.refreshRoster()
         await this.refreshActive()
@@ -251,7 +257,7 @@ export class DeckController {
       return
     }
     const pos = positionForItemKey(index)
-    if (pos < 0) return
+    if (pos < 0 || this.state.level === 'sources') return // sources page is read-only
 
     if (this.state.level === 'teams') {
       const team = pageItems(this.teams, this.state.page)[pos]

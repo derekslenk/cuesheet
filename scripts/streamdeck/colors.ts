@@ -26,6 +26,7 @@ export const COLORS = {
   error: { r: 200, g: 48, b: 48 }, // failure flash
   program: { r: 190, g: 30, b: 30 }, // OBS tally: scene is on air
   preview: { r: 30, g: 140, b: 60 }, // OBS tally: scene is in Preview, GO LIVE cuts to it
+  unknown: { r: 150, g: 120, b: 20 }, // supervisor unreachable: status unknown
 } as const
 
 /** Truncate to maxChars, appending an ellipsis when shortened. */

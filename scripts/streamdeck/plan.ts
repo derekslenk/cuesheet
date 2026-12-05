@@ -56,6 +56,23 @@ export function escalatedStreamIds(health: Map<string, string> | null | undefine
   return [...health].filter(([, status]) => status === 'escalated').map(([id]) => id)
 }
 
+export type SourceStatus = 'running' | 'escalated' | 'stopped' | 'unknown'
+
+/** Same rule as the webui streams-page badge (app/(app)/streams/page.tsx statusOf). */
+export function sourceStatus(stream: Stream, health: Map<string, string> | null | undefined): SourceStatus {
+  if (!health) return stream.disabled ? 'stopped' : 'unknown'
+  const s = health.get(stream.obs_source_name)
+  if (s === 'escalated') return 'escalated'
+  return s ? 'running' : 'stopped'
+}
+
+const SOURCE_BADGE: Record<SourceStatus, Pick<KeySpec, 'title' | 'bg' | 'dim'>> = {
+  running: { title: '● LIVE', bg: COLORS.preview },
+  escalated: { title: '▲ CRASHED', bg: COLORS.error },
+  stopped: { title: '■ STOPPED', bg: COLORS.empty, dim: true },
+  unknown: { title: '? UNKNOWN', bg: COLORS.unknown },
+}
+
 /** Enabled streams for a team, in roster order. */
 export function streamsForTeam(streams: readonly Stream[], teamId: number): Stream[] {
   return streams.filter((s) => s.team_id === teamId && !s.disabled)
@@ -109,6 +126,15 @@ export function planKeys(state: DeckState, data: PlanData): Map<number, KeySpec>
     plan.set(HOME_ACTION_KEYS.goLive, { ...actionKey('GO LIVE'), title: cueing })
     plan.set(HOME_ACTION_KEYS.refresh, actionKey('REFRESH'))
     plan.set(HOME_ACTION_KEYS.restartCrashed, restartKey(data.health))
+    plan.set(HOME_ACTION_KEYS.sources, actionKey('SOURCES'))
+    return plan
+  }
+
+  if (state.level === 'sources') {
+    pageItems(data.streams, state.page).forEach((stream, pos) => {
+      plan.set(ITEM_KEYS[pos], { ...SOURCE_BADGE[sourceStatus(stream, data.health)], subtitle: stream.name })
+    })
+    setNav(plan, state.page, pageCount(data.streams.length))
     return plan
   }
 
@@ -122,9 +148,12 @@ export function planKeys(state: DeckState, data: PlanData): Map<number, KeySpec>
     plan.set(ITEM_KEYS[pos], { subtitle: label, bg: COLORS.plate, accent: COLORS.accent })
   })
 
-  const pages = pageCount(labels.length)
-  plan.set(NAV.BACK, actionKey('BACK'))
-  plan.set(NAV.PREV, { ...actionKey('‹'), dim: state.page <= 0 })
-  plan.set(NAV.NEXT, { ...actionKey('›'), dim: state.page >= pages - 1 })
+  setNav(plan, state.page, pageCount(labels.length))
   return plan
+}
+
+function setNav(plan: Map<number, KeySpec>, page: number, pages: number): void {
+  plan.set(NAV.BACK, actionKey('BACK'))
+  plan.set(NAV.PREV, { ...actionKey('‹'), dim: page <= 0 })
+  plan.set(NAV.NEXT, { ...actionKey('›'), dim: page >= pages - 1 })
 }

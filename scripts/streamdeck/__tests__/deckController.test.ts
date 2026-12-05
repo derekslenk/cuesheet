@@ -166,6 +166,19 @@ describe('DeckController drill-down', () => {
     expect(client.restartStream).not.toHaveBeenCalled()
   })
 
+  it('SOURCES opens a read-only status page; BACK returns home', async () => {
+    const client = fakeClient()
+    const controller = new DeckController({ device: new FakeDevice(), client, config: cfg })
+    await controller.init()
+    await controller.onKeyDown(HOME_ACTION_KEYS.sources)
+    expect(controller.getState().level).toBe('sources')
+    await controller.onKeyDown(ITEM_KEYS[0]) // pressing a source does nothing
+    expect(controller.getState().level).toBe('sources')
+    expect(client.setActive).not.toHaveBeenCalled()
+    await controller.onKeyDown(NAV.BACK)
+    expect(controller.getState().level).toBe('home')
+  })
+
   it('paginates teams with NEXT/PREV', async () => {
     const manyTeams: Team[] = Array.from({ length: 35 }, (_, i) => ({
       team_id: i + 1,

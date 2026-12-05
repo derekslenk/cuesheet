@@ -65,6 +65,7 @@ export const HOME_SCENE_KEYS: Record<SceneName, { key: number; label: string }> 
 
 /** Home (Level 0): global action keys, bottom-right. */
 export const HOME_ACTION_KEYS = {
+  sources: 28, // read-only page: every stream with its supervisor status
   restartCrashed: 29, // restart every escalated stream on the supervisor
   refresh: 30, // re-fetch roster + active and repaint the deck
   goLive: 31, // OBS Studio-Mode transition (preview -> program); = webui "Go Live"

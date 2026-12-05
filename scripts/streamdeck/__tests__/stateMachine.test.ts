@@ -4,6 +4,7 @@ import {
   selectTeam,
   selectStreamer,
   back,
+  openSources,
   nextPage,
   prevPage,
   setPage,
@@ -75,5 +76,13 @@ describe('pagination transitions', () => {
     const s: DeckState = { level: 'streamers', slot: 'left', teamId: 9, page: 0 }
     const next = nextPage(s, 60).state
     expect(next).toEqual({ level: 'streamers', slot: 'left', teamId: 9, page: 1 })
+  })
+})
+
+describe('sources transitions', () => {
+  it('home -> sources -> back to home', () => {
+    const s = openSources(initialState).state
+    expect(s).toEqual({ level: 'sources', slot: null, teamId: null, page: 0 })
+    expect(back(s).state).toEqual(initialState)
   })
 })

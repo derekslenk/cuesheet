@@ -42,4 +42,4 @@ export interface Stream {
 }
 
 /** Navigation level of the drill-down. */
-export type Level = 'home' | 'teams' | 'streamers'
+export type Level = 'home' | 'teams' | 'streamers' | 'sources'
