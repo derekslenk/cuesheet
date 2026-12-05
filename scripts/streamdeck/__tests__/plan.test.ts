@@ -158,3 +158,26 @@ describe('pagination in the plan', () => {
     expect(plan.get(NAV.NEXT)?.dim).toBe(true)
   })
 })
+
+describe('sources plan', () => {
+  const src = streams.map((s, i) => ({ ...s, obs_source_name: `src_${i}` }))
+  const sources: DeckState = { level: 'sources', slot: null, teamId: null, page: 0 }
+
+  it('home has a SOURCES key', () => {
+    expect(planKeys({ level: 'home', slot: null, teamId: null, page: 0 }, data).get(HOME_ACTION_KEYS.sources)?.subtitle).toBe('SOURCES')
+  })
+  it('badges every stream by supervisor status, matching the webui streams page', () => {
+    const health = new Map([['src_0', 'running'], ['src_1', 'escalated'], ['src_2', 'starting']])
+    const plan = planKeys(sources, { ...data, streams: src, health })
+    expect(plan.get(ITEM_KEYS[0])).toMatchObject({ title: '● LIVE', subtitle: 'Palpatine', bg: COLORS.preview })
+    expect(plan.get(ITEM_KEYS[1])).toMatchObject({ title: '▲ CRASHED', subtitle: 'Vader', bg: COLORS.error })
+    expect(plan.get(ITEM_KEYS[2])).toMatchObject({ title: '● LIVE', subtitle: 'Shroud' }) // any non-escalated status counts as running
+    expect(plan.get(ITEM_KEYS[3])).toMatchObject({ title: '■ STOPPED', subtitle: 'Gone' }) // not supervised
+    expect(plan.get(NAV.BACK)?.subtitle).toBe('BACK')
+  })
+  it('falls back to the DB disabled flag when the supervisor is unreachable', () => {
+    const plan = planKeys(sources, { ...data, streams: src, health: null })
+    expect(plan.get(ITEM_KEYS[0])?.title).toBe('? UNKNOWN')
+    expect(plan.get(ITEM_KEYS[3])?.title).toBe('■ STOPPED')
+  })
+})

@@ -51,8 +51,14 @@ export function selectStreamer(state: DeckState, streamerId: number): Transition
   }
 }
 
-/** Back one level: streamers -> teams -> home. Home stays home. */
+/** Home -> Sources (read-only status page). */
+export function openSources(_state: DeckState): Transition {
+  return { state: { level: 'sources', slot: null, teamId: null, page: 0 } }
+}
+
+/** Back one level: streamers -> teams -> home; sources -> home. Home stays home. */
 export function back(state: DeckState): Transition {
+  if (state.level === 'sources') return { state: initialState }
   if (state.level === 'streamers') {
     return { state: { level: 'teams', slot: state.slot, teamId: null, page: 0 } }
   }
