@@ -84,6 +84,9 @@ export const initializeDatabase = async (database: Database<sqlite3.Database, sq
   await ensureColumns(database, TABLE_NAMES.STREAMS, [
     { name: 'disabled', def: 'INTEGER NOT NULL DEFAULT 0' },
     { name: 'role', def: 'TEXT' },
+    // Label-only name override: renames the on-screen label without touching
+    // `name`, which OBS scene/switcher names derive from (lib/obsNames.ts).
+    { name: 'display_name', def: 'TEXT' },
   ]);
   await ensureColumns(database, TABLE_NAMES.TEAMS, [
     { name: 'group_name', def: 'TEXT' },
