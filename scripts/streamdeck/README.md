@@ -39,7 +39,7 @@ The deck is **opt-in**: it is deliberately *not* part of `--which both`, so plai
   ```
         c0     c1     c2        c3         c4      c5       c6        c7
   r0  LARGE    ·      ·         STARTING   BRB     ENDING   ·        1 SCR
-  r1  LEFT   RIGHT    ·         ·          ·       ·        ·        2 SCR
+  r1  LEFT   RIGHT    ·         ·       STARLIGHT  ·        ·        2 SCR
   r2  TOP L  TOP R    ·         ·          ·       ·        ·        4 SCR
   r3  BOT L  BOT R    ·         ·          ·     RESTART  REFRESH   GO LIVE
   ```
