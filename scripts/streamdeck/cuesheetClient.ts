@@ -5,7 +5,7 @@ import type { Slot, Stream, Team } from './types.js'
 
 export type SceneName =
   | '1-Screen' | '2-Screen' | '4-Screen'
-  | 'Starting' | 'BRB' | 'Ending' | 'Donor'
+  | 'Starting' | 'BRB' | 'Ending' | 'Starlight'
 export type ActiveMap = Partial<Record<Slot, string | null>>
 
 /** OBS Program + Preview scene names; preview is null outside Studio Mode. */
