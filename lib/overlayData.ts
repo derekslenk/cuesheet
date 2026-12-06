@@ -53,6 +53,8 @@ export interface OverlayData {
 export interface OverlayStreamRow {
   id: number;
   name: string;
+  /** Label-only override for `name`; never used for OBS naming. */
+  display_name?: string | null;
   team_name: string | null;
   group_name?: string | null;
   color_bg?: string | null;

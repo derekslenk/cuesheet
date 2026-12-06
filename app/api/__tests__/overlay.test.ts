@@ -47,6 +47,14 @@ describe('GET /api/overlay/[id]', () => {
     });
   });
 
+  it('labels with display_name when set, falling back to name', async () => {
+    mockDb.get.mockResolvedValue({ id: 8, name: 'Dancingwater', display_name: 'gwenlily', team_name: 'Need a Fifth' });
+    expect((await (await call('8')).json()).streamerName).toBe('gwenlily');
+
+    mockDb.get.mockResolvedValue({ id: 8, name: 'Dancingwater', display_name: null, team_name: 'Need a Fifth' });
+    expect((await (await call('8')).json()).streamerName).toBe('Dancingwater');
+  });
+
   it('404s an unknown id with { ok:false, id } (visible-degrade path)', async () => {
     mockDb.get.mockResolvedValue(undefined);
 

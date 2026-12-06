@@ -67,7 +67,8 @@ export async function GET(
     }
 
     recordOverlayRequest();
-    return json(buildOverlayData(row), 200, { 'Cache-Control': 'no-store' });
+    const labelRow = row.display_name ? { ...row, name: row.display_name } : row;
+    return json(buildOverlayData(labelRow), 200, { 'Cache-Control': 'no-store' });
   } catch (error) {
     console.error('Error building overlay data:', error);
     recordOverlayRequestFailure();
