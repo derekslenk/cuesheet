@@ -41,7 +41,7 @@ The deck is **opt-in**: it is deliberately *not* part of `--which both`, so plai
   r0  LARGE    ·      ·         STARTING   BRB     ENDING   ·        1 SCR
   r1  LEFT   RIGHT    ·         ·       STARLIGHT  ·        ·        2 SCR
   r2  TOP L  TOP R    ·         ·          ·       ·        ·        4 SCR
-  r3  BOT L  BOT R    ·         ·          ·     RESTART  REFRESH   GO LIVE
+  r3  BOT L  BOT R    ·         ·       SOURCES  RESTART  REFRESH   GO LIVE
   ```
 
   - **Slots** (cols 0–1) show their current streamer, laid out like the webui. A
@@ -53,6 +53,9 @@ The deck is **opt-in**: it is deliberately *not* part of `--which both`, so plai
   - **`RESTART`** shows how many streams the supervisor has escalated and restarts
     them all (dim at zero; `SUP ?` when the supervisor is unreachable).
   - `REFRESH` forces a full re-poll.
+  - `SOURCES` opens a read-only page of every stream, badged like the webui streams page:
+    **● LIVE** (green), **▲ CRASHED** (red), **■ STOPPED** (dim), **? UNKNOWN** (supervisor
+    unreachable). Pressing a source does nothing; `BACK` returns Home, `‹`/`›` page.
 - **Teams / Streamers:** a paginated list (29 per page) with `BACK` (key 24),
   `‹` prev page (30), `›` next page (31).
 
