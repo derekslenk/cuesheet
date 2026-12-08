@@ -67,7 +67,7 @@
     "ws": "^8.23.1"
   },
   "optionalDependencies": {
-    "@elgato-stream-deck/node": "^7.6.3",
+    "@elgato-stream-deck/node": "^7.9.0",
     "bufferutil": "^4.1.0"
   },
   "devDependencies": {
